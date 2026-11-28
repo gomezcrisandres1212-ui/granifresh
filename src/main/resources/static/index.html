@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700;800&family=Outfit:wght@400;600;700;800;900&display=swap">
-    <link rel="stylesheet" href="/css/granizados.css?v=20.0">
+    <link rel="stylesheet" href="/css/granizados.css?v=21.0">
     <!-- Leaflet Map CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
@@ -1280,7 +1280,7 @@
                             </div>
                             <div class="kpi-card-sub-breakdown" style="font-size: 0.74rem; margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap;">
                                 <span id="kpi-ventas-hoy-local" style="background: rgba(34, 197, 94, 0.2); color: #86efac; padding: 2px 8px; border-radius: 99px; font-weight: 700;">🏪 Local: $0</span>
-                                <span id="kpi-ventas-hoy-domi" style="background: rgba(56, 189, 248, 0.2); color: #7dd3fc; padding: 2px 8px; border-radius: 99px; font-weight: 700;">🛵 Domicilios: $0</span>
+                                <span id="kpi-ventas-hoy-domi" style="background: rgba(56, 189, 248, 0.2); color: #7dd3fc; padding: 2px 8px; border-radius: 99px; font-weight: 700;">🌐 Domicilios Web: $0</span>
                             </div>
                         </div>
 
@@ -1296,7 +1296,7 @@
                             </div>
                             <div class="kpi-card-sub-breakdown" style="font-size: 0.74rem; margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap;">
                                 <span id="kpi-ventas-totales-local" style="color: rgba(255,255,255,0.7);">🏪 Local: $0</span> ·
-                                <span id="kpi-ventas-totales-domi" style="color: rgba(255,255,255,0.7);">🛵 Web: $0</span>
+                                <span id="kpi-ventas-totales-domi" style="color: rgba(255,255,255,0.7);">🌐 Domicilios Web: $0</span>
                             </div>
                         </div>
 
@@ -3218,25 +3218,27 @@
                         </form>
                     </div>
 
-                    <!-- LISTADO DE SERVICIOS ACTUALES -->
-                    <div class="admin-table-card" style="margin-bottom: 36px;">
-                        <div class="admin-table-header-custom" style="padding: 16px 20px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.08);">
+                    <!-- LISTADO DE SERVICIOS ACTUALES (ENCASILLAMIENTO FORMAL) -->
+                    <div class="admin-section-card" style="margin-bottom: 28px; padding: 22px; background: #0B130E; border: 1px solid rgba(0, 255, 135, 0.18); border-radius: 18px; box-shadow: 0 8px 30px rgba(0,0,0,0.4);">
+                        <div class="admin-section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
                             <div>
-                                <h3 style="margin:0; font-size:1.05rem; color:#A7F3D0;">Catálogo de Servicios Activos</h3>
-                                <p style="margin:2px 0 0; font-size:0.8rem; color:var(--mut);">Servicios ofertados a los clientes en la sección pública.</p>
+                                <h4 class="admin-section-title" style="margin:0 0 4px; font-size:1.15rem; font-weight:800; color:#FFF; display:flex; align-items:center; gap:8px;">
+                                    <span>🍧</span> Catálogo de Servicios Activos
+                                </h4>
+                                <p class="admin-section-subtitle" style="margin:0; font-size:0.84rem; color:#9CA3AF;">Servicios ofertados a los clientes en la sección pública.</p>
                             </div>
-                            <span class="badge-status-pill" id="badge-servicios-activos-count" style="background:rgba(52,211,153,0.18); color:#34D399;">0 Servicios</span>
+                            <span class="badge-status-pill" id="badge-servicios-activos-count" style="background:rgba(52,211,153,0.18); border:1px solid rgba(52,211,153,0.35); color:#34D399; font-weight:800; padding:4px 12px; border-radius:99px; font-size:0.82rem;">0 Servicios</span>
                         </div>
-                        <div class="admin-table-responsive">
-                            <table class="admin-table-custom">
+                        <div class="admin-table-wrap" style="border: 1px solid rgba(0,255,135,0.22); border-radius: 14px; overflow-x: auto; background: #070C09;">
+                            <table class="admin-table" style="width:100%; border-collapse:collapse; min-width:880px;">
                                 <thead>
-                                    <tr>
-                                        <th style="width:60px;">Foto</th>
-                                        <th>Servicio &amp; Precio</th>
-                                        <th>Lo que incluye</th>
-                                        <th style="text-align:center;">Orden</th>
-                                        <th style="text-align:center;">Estado</th>
-                                        <th style="text-align:right;">Acciones</th>
+                                    <tr style="background:rgba(0,255,135,0.06); border-bottom:1.5px solid rgba(0,255,135,0.25);">
+                                        <th style="padding:14px 16px; color:#00FF87; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:left; width:70px;">FOTO</th>
+                                        <th style="padding:14px 16px; color:#00FF87; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:left;">SERVICIO &amp; PRECIO</th>
+                                        <th style="padding:14px 16px; color:#00FF87; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:left;">LO QUE INCLUYE</th>
+                                        <th style="padding:14px 16px; color:#00FF87; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:center; width:80px;">ORDEN</th>
+                                        <th style="padding:14px 16px; color:#00FF87; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:center; width:110px;">ESTADO</th>
+                                        <th style="padding:14px 16px; color:#00FF87; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:center; width:140px;">ACCIONES</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tabla-servicios-admin-body">
@@ -3246,30 +3248,30 @@
                         </div>
                     </div>
 
-                    <!-- SOLICITUDES DE COTIZACIÓN RECIBIDAS -->
-                    <div class="admin-table-card">
-                        <div class="admin-table-header-custom" style="padding: 16px 20px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.08);">
+                    <!-- SOLICITUDES DE COTIZACIÓN RECIBIDAS (ENCASILLAMIENTO FORMAL) -->
+                    <div class="admin-section-card" style="padding: 22px; background: #0B130E; border: 1px solid rgba(255, 183, 3, 0.22); border-radius: 18px; box-shadow: 0 8px 30px rgba(0,0,0,0.4);">
+                        <div class="admin-section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
                             <div>
-                                <h3 style="margin:0; font-size:1.05rem; color:#FFD13B; display:flex; align-items:center; gap:8px;">
+                                <h4 class="admin-section-title" style="margin:0 0 4px; font-size:1.15rem; font-weight:800; color:#FFF; display:flex; align-items:center; gap:8px;">
                                     <span>📋</span> Solicitudes &amp; Cotizaciones Recibidas
-                                </h3>
-                                <p style="margin:2px 0 0; font-size:0.8rem; color:var(--mut);">Clientes que han cotizado servicios para sus eventos.</p>
+                                </h4>
+                                <p class="admin-section-subtitle" style="margin:0; font-size:0.84rem; color:#9CA3AF;">Clientes que han cotizado servicios para sus eventos.</p>
                             </div>
-                            <button type="button" class="btn-action-small" onclick="cargarSolicitudesServiciosAdmin()" style="padding:6px 14px;">
+                            <button type="button" class="btn-admin-action" onclick="cargarSolicitudesServiciosAdmin()" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#F3F4F6; padding:8px 16px; border-radius:10px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
                                 🔄 Actualizar
                             </button>
                         </div>
-                        <div class="admin-table-responsive">
-                            <table class="admin-table-custom">
+                        <div class="admin-table-wrap" style="border: 1px solid rgba(255,183,3,0.25); border-radius: 14px; overflow-x: auto; background: #070C09;">
+                            <table class="admin-table" style="width:100%; border-collapse:collapse; min-width:960px;">
                                 <thead>
-                                    <tr>
-                                        <th>Fecha / Hora</th>
-                                        <th>Servicio Solicitado</th>
-                                        <th>Cliente &amp; Contacto</th>
-                                        <th>Fecha &amp; Lugar Evento</th>
-                                        <th>Detalles / Necesidad</th>
-                                        <th style="text-align:center;">Estado</th>
-                                        <th style="text-align:right;">Acciones</th>
+                                    <tr style="background:rgba(255,183,3,0.06); border-bottom:1.5px solid rgba(255,183,3,0.25);">
+                                        <th style="padding:14px 16px; color:#FFB703; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:left;">FECHA / HORA</th>
+                                        <th style="padding:14px 16px; color:#FFB703; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:left;">SERVICIO SOLICITADO</th>
+                                        <th style="padding:14px 16px; color:#FFB703; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:left;">CLIENTE &amp; CONTACTO</th>
+                                        <th style="padding:14px 16px; color:#FFB703; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:left;">FECHA &amp; LUGAR EVENTO</th>
+                                        <th style="padding:14px 16px; color:#FFB703; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:left;">DETALLES / NECESIDAD</th>
+                                        <th style="padding:14px 16px; color:#FFB703; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:center;">ESTADO</th>
+                                        <th style="padding:14px 16px; color:#FFB703; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:center;">ACCIONES</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tabla-solicitudes-servicios-body">
@@ -4112,8 +4114,8 @@
     </div>
 
     <!-- Scripts de la aplicación -->
-    <script src="/js/granizados.js?v=20.0"></script>
-    <script src="/js/admin.js?v=20.0"></script>
+    <script src="/js/granizados.js?v=21.0"></script>
+    <script src="/js/admin.js?v=21.0"></script>
 </body>
 
 </html>

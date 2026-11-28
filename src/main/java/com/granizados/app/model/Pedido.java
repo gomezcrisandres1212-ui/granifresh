@@ -22,6 +22,8 @@ public class Pedido {
     private String clienteDireccion;
     private String barrio;
     private String indicaciones;
+    private Double latitud;
+    private Double longitud;
     private String metodoPago; // EFECTIVO, NEQUI_DAVIPLATA, BANCOLOMBIA, TARJETA
     private String tipoEntrega; // DOMICILIO, RECOGIDA
 
@@ -119,5 +121,11 @@ public class Pedido {
 
     public String getTipoCanje() { return tipoCanje; }
     public void setTipoCanje(String tipoCanje) { this.tipoCanje = tipoCanje; }
+
+    public Double getLatitud() { return latitud; }
+    public void setLatitud(Double latitud) { this.latitud = latitud; }
+
+    public Double getLongitud() { return longitud; }
+    public void setLongitud(Double longitud) { this.longitud = longitud; }
 }
 

@@ -582,7 +582,7 @@ function renderizarKPIsDashboard(kpis) {
     if (elVentasHoyLocal) elVentasHoyLocal.textContent = `🏪 Local: ${fmtMoney(kpis.ventasHoyLocal || 0)}`;
 
     const elVentasHoyDomi = document.getElementById('kpi-ventas-hoy-domi');
-    if (elVentasHoyDomi) elVentasHoyDomi.textContent = `🛵 Domicilios: ${fmtMoney(kpis.ventasHoyDomicilio || 0)}`;
+    if (elVentasHoyDomi) elVentasHoyDomi.textContent = `🌐 Domicilios Web: ${fmtMoney(kpis.ventasHoyDomicilio || 0)}`;
 
     // 2. Ventas Totales y Mes
     const elVentasTotales = document.getElementById('kpi-ventas-totales');
@@ -598,7 +598,7 @@ function renderizarKPIsDashboard(kpis) {
     if (elVentasTotLocal) elVentasTotLocal.textContent = `🏪 Local: ${fmtMoney(kpis.ventasTotalesLocal || 0)}`;
 
     const elVentasTotDomi = document.getElementById('kpi-ventas-totales-domi');
-    if (elVentasTotDomi) elVentasTotDomi.textContent = `🛵 Web: ${fmtMoney(kpis.ventasTotalesDomicilio || 0)}`;
+    if (elVentasTotDomi) elVentasTotDomi.textContent = `🌐 Domicilios Web: ${fmtMoney(kpis.ventasTotalesDomicilio || 0)}`;
 
     // 2.1 Caja Mostrador Hoy (Arqueo)
     const elCajaHoy = document.getElementById('kpi-pos-caja-hoy');
@@ -1275,6 +1275,19 @@ window.abrirModalDetallePedido = function (id) {
             </div>
         </div>
 
+        <!-- MINIMAPA DE UBICACIÓN DE ENTREGA -->
+        <div style="margin-top:12px; background:rgba(0,0,0,0.35); border:1px solid rgba(0,255,135,0.22); border-radius:14px; padding:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+                <span style="font-size:0.8rem; font-weight:800; color:#00FF87; letter-spacing:0.5px; text-transform:uppercase; display:flex; align-items:center; gap:6px;">
+                    <span>📍</span> Ubicación de Entrega en Mapa
+                </span>
+                <a id="btn-modal-gmaps-link" href="#" target="_blank" style="font-size:0.75rem; color:#00F0FF; text-decoration:none; font-weight:700; background:rgba(0,240,255,0.1); border:1px solid rgba(0,240,255,0.3); padding:4px 10px; border-radius:8px; display:inline-flex; align-items:center; gap:4px; transition:all 0.15s ease;">
+                    🗺️ Ver en Google Maps ↗
+                </a>
+            </div>
+            <div id="modal-ped-minimap" style="width:100%; height:190px; border-radius:10px; overflow:hidden; border:1px solid rgba(255,255,255,0.08); background:#070C09; position:relative;"></div>
+        </div>
+
         <div style="margin-top:14px;">
             <h5 style="color:var(--cy); text-transform:uppercase; font-size:0.8rem; letter-spacing:1px; margin-bottom:8px;">Granizados en la Orden</h5>
             ${itemsHtml}
@@ -1310,8 +1323,98 @@ window.abrirModalDetallePedido = function (id) {
     `;
 
     const modal = document.getElementById('modal-detalle-pedido');
-    if (modal) modal.classList.add('active');
+    if (modal) {
+        modal.classList.add('active');
+        setTimeout(() => {
+            inicializarMinimapaPedido(p);
+        }, 150);
+    }
 };
+
+let modalPedidoMapInstance = null;
+
+function inicializarMinimapaPedido(p) {
+    const mapContainer = document.getElementById('modal-ped-minimap');
+    if (!mapContainer) return;
+
+    if (modalPedidoMapInstance) {
+        modalPedidoMapInstance.remove();
+        modalPedidoMapInstance = null;
+    }
+
+    if (typeof L === 'undefined') {
+        mapContainer.innerHTML = `<div style="display:grid; place-items:center; height:100%; color:var(--mut); font-size:0.85rem;">Cargando mapa interactivo...</div>`;
+        return;
+    }
+
+    // Coordenadas preferidas:
+    let lat = (p.latitud !== undefined && p.latitud !== null) ? Number(p.latitud) : null;
+    let lng = (p.longitud !== undefined && p.longitud !== null) ? Number(p.longitud) : null;
+
+    if (!lat || !lng || isNaN(lat) || isNaN(lng)) {
+        const cl = (AdminState.clientes || []).find(c => (c.id && c.id === p.clienteId) || (c.telefono && c.telefono === p.clienteTelefono));
+        if (cl && cl.latitud && cl.longitud) {
+            lat = Number(cl.latitud);
+            lng = Number(cl.longitud);
+        }
+    }
+
+    // Configuración de la tienda o centro de Cartagena
+    const confLat = (AdminState.configuracion && AdminState.configuracion.latitud) ? Number(AdminState.configuracion.latitud) : 10.4075;
+    const confLng = (AdminState.configuracion && AdminState.configuracion.longitud) ? Number(AdminState.configuracion.longitud) : -75.5255;
+    const finalLat = (lat && !isNaN(lat)) ? lat : confLat;
+    const finalLng = (lng && !isNaN(lng)) ? lng : confLng;
+    const tieneGpsExacto = (lat && !isNaN(lat) && lng && !isNaN(lng));
+
+    // Link a Google Maps
+    const gmapsLink = document.getElementById('btn-modal-gmaps-link');
+    if (gmapsLink) {
+        if (tieneGpsExacto) {
+            gmapsLink.href = `https://www.google.com/maps/search/?api=1&query=${finalLat},${finalLng}`;
+        } else {
+            const queryDir = encodeURIComponent(`${p.clienteDireccion || ''}, ${p.barrio || ''}, Cartagena, Colombia`);
+            gmapsLink.href = `https://www.google.com/maps/search/?api=1&query=${queryDir}`;
+        }
+    }
+
+    modalPedidoMapInstance = L.map(mapContainer, {
+        center: [finalLat, finalLng],
+        zoom: tieneGpsExacto ? 16 : 14,
+        zoomControl: true,
+        scrollWheelZoom: true
+    });
+
+    L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+        maxZoom: 20,
+        attribution: '&copy; Google Maps'
+    }).addTo(modalPedidoMapInstance);
+
+    const pinHtml = `<div style="background:#00FF87; width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; box-shadow:0 0 16px rgba(0,255,135,0.7); border:2.5px solid #000; font-size:1.1rem; cursor:pointer;">🛵</div>`;
+    const pinIcon = L.divIcon({
+        className: 'delivery-custom-pin',
+        html: pinHtml,
+        iconSize: [34, 34],
+        iconAnchor: [17, 34],
+        popupAnchor: [0, -34]
+    });
+
+    const marker = L.marker([finalLat, finalLng], { icon: pinIcon }).addTo(modalPedidoMapInstance);
+    
+    const popupHtml = `
+        <div style="font-family:'Outfit',sans-serif; color:#0b130e; min-width:180px; padding:2px;">
+            <b style="color:#059669; font-size:0.92rem; display:block; margin-bottom:2px;">🛵 ${escapeHtmlAdmin(p.clienteNombre || 'Cliente')}</b>
+            <span style="font-weight:700; font-size:0.86rem; color:#1F2937; display:block;">${escapeHtmlAdmin(p.clienteDireccion || 'Dirección de Entrega')}</span>
+            <small style="color:#6B7280; font-weight:600;">${p.barrio ? escapeHtmlAdmin(p.barrio) : 'Domicilio'}</small>
+        </div>
+    `;
+    marker.bindPopup(popupHtml).openPopup();
+
+    setTimeout(() => {
+        if (modalPedidoMapInstance) {
+            modalPedidoMapInstance.invalidateSize();
+        }
+    }, 200);
+}
 
 // ==========================================================
 // 3. INVENTARIO & GRANIZADOS (ESTACIÓN PERMANENTE & CATEGORÍAS)
@@ -4003,11 +4106,19 @@ function renderizarTablaServiciosAdmin() {
     if (badgeCount) badgeCount.textContent = `${servicios.length} Servicio${servicios.length === 1 ? '' : 's'}`;
 
     if (servicios.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:36px; color:var(--mut);">No hay servicios registrados aún. Crea uno nuevo arriba.</td></tr>`;
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="6" style="text-align:center; padding:44px 20px; color:var(--mut);">
+                    <div style="font-size:2.2rem; margin-bottom:8px;">🍧✨</div>
+                    <div style="font-weight:700; color:#E5E7EB; font-size:1rem; margin-bottom:4px;">No hay servicios registrados aún</div>
+                    <small style="color:var(--mut);">Configura y publica tu primer servicio arriba para comenzar a recibir solicitudes.</small>
+                </td>
+            </tr>
+        `;
         return;
     }
 
-    tbody.innerHTML = servicios.map(s => {
+    tbody.innerHTML = servicios.map((s, idx) => {
         const feats = Array.isArray(s.caracteristicas) ? s.caracteristicas : [];
         const featsPreview = feats.slice(0, 3).map(f => `• ${escapeHtmlAdmin(f)}`).join('<br>');
         const extraFeats = feats.length > 3 ? `<br><small style="color:var(--mut);">+ ${feats.length - 3} más...</small>` : '';
@@ -4015,36 +4126,37 @@ function renderizarTablaServiciosAdmin() {
         const aj = s.ajusteImagen || {};
         const imgStyle = `object-fit:${aj.fit || 'cover'}; object-position:${aj.posX ?? 50}% ${aj.posY ?? 50}%; transform:scale(${aj.zoom || 1});`;
         const activoChecked = s.activo ? 'checked' : '';
-        const activoLabel = s.activo ? '<span class="badge-status-pill" style="background:rgba(52,211,153,0.18); color:#34D399; margin-left:6px;">Activo</span>' : '<span class="badge-status-pill" style="background:rgba(239,68,68,0.18); color:#EF4444; margin-left:6px;">Pausado</span>';
+        const activoLabel = s.activo ? '<span class="badge-status-pill" style="background:rgba(52,211,153,0.18); border:1px solid rgba(52,211,153,0.35); color:#34D399; margin-left:6px; font-weight:800; padding:2px 8px; border-radius:99px; font-size:0.75rem;">Activo</span>' : '<span class="badge-status-pill" style="background:rgba(239,68,68,0.18); border:1px solid rgba(239,68,68,0.35); color:#EF4444; margin-left:6px; font-weight:800; padding:2px 8px; border-radius:99px; font-size:0.75rem;">Pausado</span>';
+        const bgRow = idx % 2 === 0 ? 'background: rgba(255,255,255,0.015);' : 'background: transparent;';
 
         return `
-            <tr>
-                <td>
-                    <div style="width:48px; height:48px; border-radius:8px; overflow:hidden; border:1px solid rgba(255,255,255,0.1); display:grid; place-items:center;">
+            <tr style="${bgRow} border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.15s ease;">
+                <td style="padding:14px 16px;">
+                    <div style="width:52px; height:52px; border-radius:12px; overflow:hidden; border:1px solid rgba(255,255,255,0.12); display:grid; place-items:center; background:#0B130E;">
                         <img src="${img}" alt="${escapeHtmlAdmin(s.nombre)}" style="width:100%; height:100%; ${imgStyle}" onerror="this.src='/img/granifresh-logo.jpg'">
                     </div>
                 </td>
-                <td>
-                    <strong style="color:#FFF; display:block; font-size:0.95rem;">${escapeHtmlAdmin(s.nombre)}</strong>
-                    <span style="color:#34D399; font-weight:700; font-size:0.85rem;">${escapeHtmlAdmin(s.precioTexto || 'Cotización')}</span>
+                <td style="padding:14px 16px;">
+                    <strong style="color:#FFF; display:block; font-size:0.95rem; font-weight:800;">${escapeHtmlAdmin(s.nombre)}</strong>
+                    <span style="color:#00FF87; font-weight:800; font-size:0.9rem;">$ ${escapeHtmlAdmin(s.precioTexto || 'Cotización')}</span>
                 </td>
-                <td style="font-size:0.82rem; color:#A7F3D0; max-width:280px; line-height:1.4;">
+                <td style="padding:14px 16px; font-size:0.82rem; color:#D1FAE5; max-width:280px; line-height:1.5;">
                     ${featsPreview}${extraFeats}
                 </td>
-                <td style="text-align:center; font-weight:800; color:#FFD13B;">
+                <td style="padding:14px 16px; text-align:center; font-weight:800; color:#FFB703;">
                     ${s.orden || 1}
                 </td>
-                <td style="text-align:center;">
+                <td style="padding:14px 16px; text-align:center;">
                     <label style="display:inline-flex; align-items:center; cursor:pointer;" title="Pausar o activar en tienda">
                         <input type="checkbox" ${activoChecked} onchange="toggleActivoServicio('${s.id}')" style="accent-color:#10B981; width:18px; height:18px; cursor:pointer;">
                         ${activoLabel}
                     </label>
                 </td>
-                <td style="text-align:right; white-space:nowrap;">
-                    <button type="button" class="btn-action-small" onclick="editarServicioAdmin('${s.id}')" style="margin-right:6px;" title="Editar servicio">
+                <td style="padding:14px 16px; text-align:center; white-space:nowrap;">
+                    <button type="button" class="btn-action-small" onclick="editarServicioAdmin('${s.id}')" style="margin-right:6px; padding:6px 12px; font-weight:700; border-radius:8px; cursor:pointer;" title="Editar servicio">
                         ✏️ Editar
                     </button>
-                    <button type="button" class="btn-action-small" onclick="eliminarServicioAdmin('${s.id}')" style="background:rgba(239,68,68,0.18); border-color:rgba(239,68,68,0.4); color:#EF4444;" title="Eliminar servicio">
+                    <button type="button" class="btn-action-small" onclick="eliminarServicioAdmin('${s.id}')" style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); color:#EF4444; padding:6px 10px; border-radius:8px; cursor:pointer;" title="Eliminar servicio">
                         🗑️
                     </button>
                 </td>
@@ -4374,11 +4486,19 @@ function renderizarTablaSolicitudesServicios() {
 
     const sols = AdminState.solicitudesServicios || [];
     if (sols.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:36px; color:var(--mut);">No se han recibido solicitudes de cotización aún.</td></tr>`;
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="7" style="text-align:center; padding:44px 20px; color:var(--mut);">
+                    <div style="font-size:2.2rem; margin-bottom:8px;">📋✨</div>
+                    <div style="font-weight:700; color:#E5E7EB; font-size:1rem; margin-bottom:4px;">No se han recibido solicitudes de cotización aún</div>
+                    <small style="color:var(--mut);">Cuando los clientes coticen un servicio o evento desde la tienda online, sus solicitudes aparecerán aquí organizadas.</small>
+                </td>
+            </tr>
+        `;
         return;
     }
 
-    tbody.innerHTML = sols.map(sol => {
+    tbody.innerHTML = sols.map((sol, idx) => {
         let fStr = 'Reciente';
         if (sol.fechaCreacion) {
             const d = new Date(sol.fechaCreacion);
@@ -4399,29 +4519,30 @@ function renderizarTablaSolicitudesServicios() {
         };
         const curSt = sol.estado || 'PENDIENTE';
         const stStyle = stColors[curSt] || stColors['PENDIENTE'];
+        const bgRow = idx % 2 === 0 ? 'background: rgba(255,255,255,0.015);' : 'background: transparent;';
 
         return `
-            <tr>
-                <td style="font-size:0.82rem; color:var(--mut); white-space:nowrap;">
-                    ${fStr}
+            <tr style="${bgRow} border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.15s ease;">
+                <td style="padding:14px 16px; font-size:0.82rem; color:#D1D5DB; font-weight:700; white-space:nowrap;">
+                    <span style="color:#9CA3AF;">🕒</span> ${fStr}
                 </td>
-                <td>
-                    <strong style="color:#FFD13B; font-size:0.9rem;">${escapeHtmlAdmin(sol.servicioNombre || 'Servicio Especial')}</strong>
+                <td style="padding:14px 16px;">
+                    <strong style="color:#FFB703; font-size:0.92rem; font-weight:800;">${escapeHtmlAdmin(sol.servicioNombre || 'Servicio Especial')}</strong>
                 </td>
-                <td>
+                <td style="padding:14px 16px;">
                     <div style="font-weight:700; color:#FFF;">${escapeHtmlAdmin(sol.clienteNombre || 'Cliente')}</div>
-                    <a href="${waLink}" target="_blank" style="color:#00F0FF; font-size:0.85rem; text-decoration:none; display:inline-flex; align-items:center; gap:4px; margin-top:2px;" title="Abrir chat de WhatsApp con el cliente">
+                    <a href="${waLink}" target="_blank" style="color:#25D366; font-size:0.82rem; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:4px; margin-top:2px;" title="Abrir chat de WhatsApp con el cliente">
                         📱 ${escapeHtmlAdmin(sol.clienteTelefono || '')}
                     </a>
                 </td>
-                <td>
-                    <div style="font-size:0.85rem; color:#A7F3D0; font-weight:700;">📅 ${escapeHtmlAdmin(sol.fechaEvento || '')}</div>
-                    <div style="font-size:0.8rem; color:var(--mut);">📍 ${escapeHtmlAdmin(sol.lugarEvento || '')}</div>
+                <td style="padding:14px 16px;">
+                    <div style="font-size:0.85rem; color:#34D399; font-weight:700;">📅 ${escapeHtmlAdmin(sol.fechaEvento || 'Fecha a convenir')}</div>
+                    <div style="font-size:0.8rem; color:#9CA3AF; margin-top:2px;">📍 ${escapeHtmlAdmin(sol.lugarEvento || 'Lugar por definir')}</div>
                 </td>
-                <td style="font-size:0.82rem; color:#E0E0E0; max-width:240px; line-height:1.4;">
-                    ${escapeHtmlAdmin(sol.descripcion || '')}
+                <td style="padding:14px 16px; font-size:0.82rem; color:#E5E7EB; max-width:240px; line-height:1.4;">
+                    ${escapeHtmlAdmin(sol.descripcion || 'Sin comentarios adicionales')}
                 </td>
-                <td style="text-align:center;">
+                <td style="padding:14px 16px; text-align:center;">
                     <select class="form-control" onchange="cambiarEstadoSolicitudServicio('${sol.id}', this.value)" style="padding:4px 8px; font-size:0.78rem; font-weight:800; border-radius:8px; background:${stStyle.bg}; color:${stStyle.text}; border:1px solid ${stStyle.border}; cursor:pointer;">
                         <option value="PENDIENTE" ${curSt === 'PENDIENTE' ? 'selected' : ''}>⏳ PENDIENTE</option>
                         <option value="CONTACTADO" ${curSt === 'CONTACTADO' ? 'selected' : ''}>💬 CONTACTADO</option>
@@ -4429,11 +4550,11 @@ function renderizarTablaSolicitudesServicios() {
                         <option value="CANCELADO" ${curSt === 'CANCELADO' ? 'selected' : ''}>❌ CANCELADO</option>
                     </select>
                 </td>
-                <td style="text-align:right; white-space:nowrap;">
-                    <a href="${waLink}" target="_blank" class="btn-action-small" style="background:rgba(52,211,153,0.18); border-color:rgba(52,211,153,0.4); color:#34D399; margin-right:4px; text-decoration:none; display:inline-flex; align-items:center; gap:4px;" title="Contactar por WhatsApp">
+                <td style="padding:14px 16px; text-align:center; white-space:nowrap;">
+                    <a href="${waLink}" target="_blank" class="btn-action-small" style="background:rgba(37,211,102,0.14); border:1px solid rgba(37,211,102,0.4); color:#25D366; padding:6px 12px; border-radius:8px; margin-right:4px; text-decoration:none; display:inline-flex; align-items:center; gap:4px; font-weight:700;" title="Contactar por WhatsApp">
                         📱 Contactar
                     </a>
-                    <button type="button" class="btn-action-small" onclick="eliminarSolicitudServicio('${sol.id}')" style="background:rgba(239,68,68,0.18); border-color:rgba(239,68,68,0.4); color:#EF4444;" title="Eliminar registro">
+                    <button type="button" class="btn-action-small" onclick="eliminarSolicitudServicio('${sol.id}')" style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); color:#EF4444; padding:6px 10px; border-radius:8px;" title="Eliminar registro">
                         🗑️
                     </button>
                 </td>
@@ -5522,7 +5643,14 @@ window.cargarServiciosAdmin = cargarServiciosAdmin;
 window.actualizarDatosAdmin = actualizarDatosAdmin;
 window.notificarClienteWhatsApp = notificarClienteWhatsApp;
 window.abrirModalDetallePedido = abrirModalDetallePedido;
+window.vaciarVentasPosHoyAdmin = vaciarVentasPosHoyAdmin;
 window.cerrarModales = function () {
+    if (modalPedidoMapInstance) {
+        try {
+            modalPedidoMapInstance.remove();
+        } catch (e) {}
+        modalPedidoMapInstance = null;
+    }
     document.querySelectorAll('.modal-overlay').forEach(function (m) {
         m.classList.remove('active');
         m.style.display = '';

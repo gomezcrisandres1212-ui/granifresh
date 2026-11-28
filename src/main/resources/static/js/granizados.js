@@ -2202,12 +2202,28 @@
       ? ((cl && cl.barrioPredeterminado) ? cl.barrioPredeterminado : "Domicilio Express")
       : "Recogida Local";
 
+    var coordLat = null;
+    var coordLng = null;
+    if (checkoutMarker && typeof checkoutMarker.getLatLng === "function") {
+      var ll = checkoutMarker.getLatLng();
+      if (ll && ll.lat && ll.lng) {
+        coordLat = Number(ll.lat);
+        coordLng = Number(ll.lng);
+      }
+    }
+    if (!coordLat && cl && cl.latitud && cl.longitud) {
+      coordLat = Number(cl.latitud);
+      coordLng = Number(cl.longitud);
+    }
+
     var payload = {
       clienteNombre: $("#checkout-nombre").value.trim(),
       clienteTelefono: $("#checkout-telefono").value.trim(),
       clienteDireccion: dirFinal,
       tipoEntrega: isDom ? "DOMICILIO" : "RECOGIDA",
       barrio: barrioFinal,
+      latitud: coordLat,
+      longitud: coordLng,
       indicaciones: $("#checkout-indicaciones").value.trim() + (!isDom ? " [RECOGIDA EN LOCAL FÍSICO]" : ""),
       metodoPago: metodoPagoFinal,
       tipoCanje: (window.GraniClubState && window.GraniClubState.tipoCanje) || null,
