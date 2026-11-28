@@ -1078,28 +1078,51 @@ function renderizarTablaPedidos() {
 }
 
 async function cambiarEstadoPedido(id, nuevoEstado) {
+    // 1. Actualización Optimista Instantánea (0ms de espera)
+    const pedido = (AdminState.pedidos || []).find(p => p.id === id);
+    const estadoAnterior = pedido ? pedido.estado : null;
+    if (pedido) {
+        pedido.estado = nuevoEstado;
+        renderizarPedidosCocinaYRuta();
+        renderizarHistorialVentasPos();
+        if (AdminState.pestañaActiva === 'historial') renderizarHistorialAdmin();
+        actualizarBadgesNavegacion();
+    }
+
+    let msgToast = `Pedido actualizado a ${nuevoEstado.replace('_', ' ')}`;
+    if (nuevoEstado === 'ENTREGADO') {
+        msgToast = '🎉 Pedido entregado: Archivado en Historial & Auditoría';
+    } else if (nuevoEstado === 'EN_CAMINO') {
+        msgToast = '🛵 Pedido despachado en ruta con domiciliario express';
+    } else if (nuevoEstado === 'RECIBIDO') {
+        msgToast = '📥 Pedido recibido y confirmado';
+    }
+    if (window.showToast) window.showToast(msgToast, 'success');
+
+    // 2. Sincronización asíncrona en segundo plano sin congelar la interfaz
     try {
         const res = await fetch(`/api/admin/pedidos/${id}/estado`, {
             method: 'PUT',
             headers: getAuthHeaders(),
             body: JSON.stringify({ estado: nuevoEstado, notasAdmin: '' })
         });
-        if (res.ok) {
-            let msgToast = `Pedido actualizado a ${nuevoEstado.replace('_', ' ')}`;
-            if (nuevoEstado === 'ENTREGADO') {
-                msgToast = '🎉 Pedido entregado: Archivado en Historial & Auditoría';
-            } else if (nuevoEstado === 'EN_CAMINO') {
-                msgToast = '🛵 Pedido despachado en ruta con domiciliario express';
-            } else if (nuevoEstado === 'RECIBIDO') {
-                msgToast = '📥 Pedido recibido y confirmado';
-            }
-            if (window.showToast) window.showToast(msgToast, 'success');
-            await cargarPedidosAdmin();
-            await cargarDashboard();
-            if (AdminState.pestañaActiva === 'historial') cargarHistorialAdmin();
+        if (!res.ok) {
+            throw new Error('Error al actualizar estado en servidor');
+        }
+        // Sincronización silenciosa en background
+        if (typeof actualizarDatosAdminSilencioso === 'function') {
+            actualizarDatosAdminSilencioso();
         }
     } catch (e) {
-        alert('Error al actualizar estado del pedido');
+        console.error('Error al actualizar estado del pedido:', e);
+        // Revertir si falló
+        if (pedido && estadoAnterior) {
+            pedido.estado = estadoAnterior;
+            renderizarPedidosCocinaYRuta();
+            renderizarHistorialVentasPos();
+            actualizarBadgesNavegacion();
+        }
+        if (window.showToast) window.showToast('Error de red al actualizar pedido', 'error');
     }
 }
 
@@ -1107,21 +1130,38 @@ window.eliminarPedidoAdmin = async function (id, codigo) {
     if (!confirm(`¿Estás seguro de eliminar el pedido ${codigo || ''}? Esta acción lo borrará permanentemente de los registros.`)) {
         return;
     }
+
+    // Actualización optimista inmediata
+    const idx = (AdminState.pedidos || []).findIndex(p => p.id === id);
+    let removedPedido = null;
+    if (idx !== -1) {
+        removedPedido = AdminState.pedidos.splice(idx, 1)[0];
+        renderizarPedidosCocinaYRuta();
+        renderizarHistorialVentasPos();
+        if (AdminState.pestañaActiva === 'historial') renderizarHistorialAdmin();
+        actualizarBadgesNavegacion();
+    }
+    if (window.showToast) window.showToast(`Pedido ${codigo || ''} eliminado permanentemente 🗑️`, 'info');
+
     try {
         const res = await fetch(`/api/admin/pedidos/${id}`, {
             method: 'DELETE',
             headers: getAuthHeaders()
         });
-        if (res.ok) {
-            if (window.showToast) window.showToast(`Pedido ${codigo || ''} eliminado permanentemente 🗑️`, 'info');
-            await cargarPedidosAdmin();
-            await cargarDashboard();
-            if (AdminState.pestañaActiva === 'historial') cargarHistorialAdmin();
-        } else {
-            alert('No se pudo eliminar el pedido');
+        if (!res.ok) {
+            throw new Error('No se pudo eliminar el pedido');
+        }
+        if (typeof actualizarDatosAdminSilencioso === 'function') {
+            actualizarDatosAdminSilencioso();
         }
     } catch (err) {
         console.error('Error al eliminar pedido:', err);
+        if (removedPedido) {
+            AdminState.pedidos.splice(idx, 0, removedPedido);
+            renderizarPedidosCocinaYRuta();
+            renderizarHistorialVentasPos();
+            actualizarBadgesNavegacion();
+        }
         alert('Error al conectar con el servidor para eliminar el pedido');
     }
 };
@@ -4337,40 +4377,59 @@ function renderizarTablaSolicitudesServicios() {
 }
 
 window.cambiarEstadoSolicitudServicio = async function(id, nuevoEstado) {
+    const sol = (AdminState.solicitudesServicios || []).find(x => x.id === id);
+    const estadoAnt = sol ? sol.estado : null;
+    if (sol) {
+        sol.estado = nuevoEstado;
+        renderizarTablaSolicitudesServicios();
+        actualizarBadgesNavegacion();
+    }
+    if (window.showToast) window.showToast(`Estado actualizado a ${nuevoEstado}`, 'info');
+
     try {
         const res = await fetch(`/api/admin/servicios/solicitudes/${id}/estado`, {
             method: 'PATCH',
             headers: getAuthHeaders(),
             body: JSON.stringify({ estado: nuevoEstado })
         });
-        if (res.ok) {
-            const sol = (AdminState.solicitudesServicios || []).find(x => x.id === id);
-            if (sol) sol.estado = nuevoEstado;
-            renderizarTablaSolicitudesServicios();
-            actualizarBadgesNavegacion();
-            if (window.showToast) window.showToast(`Estado actualizado a ${nuevoEstado}`, 'info');
-        }
+        if (!res.ok) throw new Error('Error en el servidor al actualizar estado');
     } catch (e) {
         console.error('Error al cambiar estado de solicitud:', e);
+        if (sol && estadoAnt) {
+            sol.estado = estadoAnt;
+            renderizarTablaSolicitudesServicios();
+            actualizarBadgesNavegacion();
+        }
+        if (window.showToast) window.showToast('No se pudo actualizar el estado', 'error');
     }
 };
 
 window.eliminarSolicitudServicio = async function(id) {
     if (!confirm('¿Deseas eliminar este registro de cotización?')) return;
 
+    const idx = (AdminState.solicitudesServicios || []).findIndex(x => x.id === id);
+    let removed = null;
+    if (idx !== -1) {
+        removed = AdminState.solicitudesServicios.splice(idx, 1)[0];
+        renderizarTablaSolicitudesServicios();
+        actualizarBadgesNavegacion();
+    }
+    if (window.showToast) window.showToast('Solicitud eliminada 🗑️', 'info');
+
     try {
         const res = await fetch(`/api/admin/servicios/solicitudes/${id}`, {
             method: 'DELETE',
             headers: getAuthHeaders()
         });
-        if (res.ok) {
-            AdminState.solicitudesServicios = (AdminState.solicitudesServicios || []).filter(x => x.id !== id);
-            renderizarTablaSolicitudesServicios();
-            actualizarBadgesNavegacion();
-            if (window.showToast) window.showToast('Solicitud eliminada', 'info');
-        }
+        if (!res.ok) throw new Error('Error al eliminar en servidor');
     } catch (e) {
         console.error('Error al eliminar solicitud:', e);
+        if (removed) {
+            AdminState.solicitudesServicios.splice(idx, 0, removed);
+            renderizarTablaSolicitudesServicios();
+            actualizarBadgesNavegacion();
+        }
+        alert('No se pudo eliminar la solicitud en el servidor');
     }
 };
 
@@ -4409,20 +4468,33 @@ function renderizarCategoriasPos() {
     const track = document.getElementById('pos-categories-pills');
     if (!track) return;
 
-    const catsSet = new Set();
+    // Mapa de slug/id/nombre normalizado -> nombre legible a mostrar
+    const catsMap = new Map();
+
     (AdminState.categorias || []).forEach(c => {
-        if (c && c.nombre) catsSet.add(c.nombre.trim());
+        if (c && (c.slug || c.nombre)) {
+            const key = (c.slug || c.nombre).trim().toLowerCase();
+            const label = (c.nombre || c.slug).trim();
+            catsMap.set(key, label);
+        }
     });
+
     (AdminState.granizados || []).forEach(g => {
-        if (g && g.categoria) catsSet.add(g.categoria.trim());
+        const catVal = g.categoriaSlug || g.categoria;
+        if (catVal && typeof catVal === 'string') {
+            const key = catVal.trim().toLowerCase();
+            if (!catsMap.has(key)) {
+                catsMap.set(key, catVal.trim());
+            }
+        }
     });
 
-    const activeCat = AdminState.posFiltroCat || 'TODOS';
-    let html = `<button type="button" class="pos-cat-pill ${activeCat === 'TODOS' ? 'active' : ''}" data-cat="TODOS" onclick="filtrarCategoriaPos('TODOS')">🌟 Todos</button>`;
+    const activeCat = (AdminState.posFiltroCat || 'TODOS').trim().toLowerCase();
+    let html = `<button type="button" class="pos-cat-pill ${activeCat === 'todos' ? 'active' : ''}" data-cat="TODOS" onclick="filtrarCategoriaPos('TODOS')">🌟 Todos</button>`;
 
-    catsSet.forEach(cat => {
-        const isActive = activeCat.toUpperCase() === cat.toUpperCase();
-        html += `<button type="button" class="pos-cat-pill ${isActive ? 'active' : ''}" data-cat="${cat}" onclick="filtrarCategoriaPos('${cat.replace(/'/g, "\\'")}')">${cat}</button>`;
+    catsMap.forEach((label, key) => {
+        const isActive = activeCat === key;
+        html += `<button type="button" class="pos-cat-pill ${isActive ? 'active' : ''}" data-cat="${key}" onclick="filtrarCategoriaPos('${key.replace(/'/g, "\\'")}')">${label}</button>`;
     });
 
     track.innerHTML = html;
@@ -4430,8 +4502,10 @@ function renderizarCategoriasPos() {
 
 function filtrarCategoriaPos(cat) {
     AdminState.posFiltroCat = cat;
+    const catLow = (cat || 'TODOS').trim().toLowerCase();
     document.querySelectorAll('.pos-cat-pill').forEach(btn => {
-        btn.classList.toggle('active', btn.getAttribute('data-cat') === cat);
+        const bCat = (btn.getAttribute('data-cat') || '').trim().toLowerCase();
+        btn.classList.toggle('active', bCat === catLow);
     });
     renderizarCatalogoPos();
 }
@@ -4446,14 +4520,25 @@ function renderizarCatalogoPos() {
     const container = document.getElementById('pos-products-container');
     if (!container) return;
 
+    const filtroCat = (AdminState.posFiltroCat || 'TODOS').trim().toLowerCase();
+
     let items = (AdminState.granizados || []).filter(g => {
         // Solo granizados activos
-        if (g.disponible === false || g.pausado === true) return false;
+        if (g.disponible === false || g.pausado === true || g.activo === false) return false;
         
         // Filtro categoría
-        if (AdminState.posFiltroCat && AdminState.posFiltroCat !== 'TODOS') {
-            const gCat = (g.categoria || '').toUpperCase();
-            if (gCat !== AdminState.posFiltroCat.toUpperCase()) return false;
+        if (filtroCat !== 'todos') {
+            const gCat = (g.categoriaSlug || g.categoria || '').trim().toLowerCase();
+            const catObj = (AdminState.categorias || []).find(c => 
+                (c.slug && c.slug.toLowerCase() === gCat) || 
+                (c.nombre && c.nombre.toLowerCase() === gCat)
+            );
+            const catSlug = catObj && catObj.slug ? catObj.slug.toLowerCase() : gCat;
+            const catNombre = catObj && catObj.nombre ? catObj.nombre.toLowerCase() : gCat;
+
+            if (gCat !== filtroCat && catSlug !== filtroCat && catNombre !== filtroCat) {
+                return false;
+            }
         }
 
         // Filtro búsqueda
@@ -5001,36 +5086,118 @@ function renderizarHistorialVentasPos() {
     if (ventasHoy.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="7" style="text-align: center; padding: 24px; color: var(--mut);">
-                    🏪 Aún no hay ventas registradas en mostrador el día de hoy.
+                <td colspan="7" style="text-align: center; padding: 36px 20px; color: var(--mut); font-size: 0.9rem;">
+                    <div style="font-size: 2rem; margin-bottom: 8px;">🏪</div>
+                    <div style="font-weight: 700; color: #E5E7EB; margin-bottom: 4px;">Aún no hay ventas registradas en mostrador el día de hoy</div>
+                    <small style="color: var(--mut);">Las ventas que cobres en esta terminal aparecerán aquí organizadas en tiempo real.</small>
                 </td>
             </tr>
         `;
         return;
     }
 
-    tbody.innerHTML = ventasHoy.map(p => {
+    tbody.innerHTML = ventasHoy.map((p, idx) => {
         const horaStr = new Date(p.fechaCreacion).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
-        const itemsResumen = (p.items || []).map(it => `${it.cantidad}x ${it.granizadoNombre} (${it.tamano})`).join(', ');
+        
+        // Items con badges formales
+        const itemsHtml = (p.items || []).map(it => `
+            <span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 3px 8px; font-size: 0.78rem; color: #F3F4F6; margin: 2px 3px 2px 0; white-space: nowrap;">
+                <b style="color: #FFB703;">${it.cantidad}x</b> ${escapeHtmlAdmin(it.granizadoNombre || '')} <small style="color: #9CA3AF;">(${it.tamano || '12oz'})</small>
+            </span>
+        `).join('');
+
+        // Badge formal de Método de Pago
+        let pagoBadge = '';
+        const mPago = (p.metodoPago || 'EFECTIVO').toUpperCase();
+        if (mPago.includes('NEQUI')) {
+            pagoBadge = `<span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(236,72,153,0.14); border: 1px solid rgba(236,72,153,0.38); color: #F472B6; font-size: 0.76rem; font-weight: 800; padding: 3px 10px; border-radius: 99px; letter-spacing: 0.3px;">📱 NEQUI</span>`;
+        } else if (mPago.includes('PUNTOS')) {
+            pagoBadge = `<span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(255,183,3,0.14); border: 1px solid rgba(255,183,3,0.38); color: #FFB703; font-size: 0.76rem; font-weight: 800; padding: 3px 10px; border-radius: 99px; letter-spacing: 0.3px;">🎁 PUNTOS</span>`;
+        } else {
+            pagoBadge = `<span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.38); color: #34D399; font-size: 0.76rem; font-weight: 800; padding: 3px 10px; border-radius: 99px; letter-spacing: 0.3px;">💵 EFECTIVO</span>`;
+        }
+
+        const bgRow = idx % 2 === 0 ? 'background: rgba(255,255,255,0.015);' : 'background: transparent;';
 
         return `
-            <tr>
-                <td><b>${horaStr}</b></td>
-                <td><span style="color: #4ade80; font-weight: 800;">${p.codigoPedido}</span></td>
-                <td>${p.clienteNombre || 'Cliente Mostrador'}</td>
-                <td style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${itemsResumen}">${itemsResumen}</td>
-                <td><span class="admin-badge-estado" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #FFF;">${p.metodoPago}</span></td>
-                <td><b style="color: #34D399;">${fmtMoney(p.total)}</b></td>
-                <td>
-                    <div style="display: flex; gap: 6px;">
-                        <button type="button" class="btn-action-small btn-action-adjust" onclick="reimprimirTicketPos('${p.id}')" title="Reimprimir tirilla">🖨️</button>
-                        <button type="button" class="btn-action-small btn-action-historial" onclick="compartirWhatsappPos('${p.id}')" title="Enviar recibo WhatsApp">📲</button>
+            <tr style="${bgRow} border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.15s ease;">
+                <td style="padding: 12px 14px; white-space: nowrap;">
+                    <span style="display: inline-flex; align-items: center; gap: 5px; color: #D1D5DB; font-weight: 700; font-size: 0.82rem;">
+                        <span style="color: #9CA3AF;">🕒</span> ${horaStr}
+                    </span>
+                </td>
+                <td style="padding: 12px 14px; white-space: nowrap;">
+                    <code style="background: rgba(0, 240, 255, 0.1); border: 1px solid rgba(0, 240, 255, 0.32); color: #00F0FF; font-weight: 800; font-size: 0.82rem; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.5px;">${escapeHtmlAdmin(p.codigoPedido || '')}</code>
+                </td>
+                <td style="padding: 12px 14px; white-space: nowrap;">
+                    <span style="color: #FFFFFF; font-weight: 700; font-size: 0.88rem;">${escapeHtmlAdmin(p.clienteNombre || 'Cliente Mostrador')}</span>
+                </td>
+                <td style="padding: 12px 14px; max-width: 320px;">
+                    <div style="display: flex; flex-wrap: wrap; gap: 3px;">
+                        ${itemsHtml}
+                    </div>
+                </td>
+                <td style="padding: 12px 14px; text-align: center; white-space: nowrap;">
+                    ${pagoBadge}
+                </td>
+                <td style="padding: 12px 14px; text-align: right; white-space: nowrap;">
+                    <b style="color: #00FF87; font-size: 0.95rem; font-weight: 900; letter-spacing: 0.3px;">${fmtMoney(p.total)}</b>
+                </td>
+                <td style="padding: 12px 14px; text-align: center; white-space: nowrap;">
+                    <div style="display: inline-flex; align-items: center; gap: 6px;">
+                        <button type="button" class="btn-action-small" onclick="reimprimirTicketPos('${p.id}')" title="Reimprimir tirilla de venta" style="padding: 6px 10px; font-size: 0.8rem; background: rgba(255, 183, 3, 0.12); border: 1px solid rgba(255, 183, 3, 0.35); color: #FFB703; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-weight: 700;">
+                            <span>🖨️</span> Tirilla
+                        </button>
+                        <button type="button" class="btn-action-small" onclick="compartirWhatsappPos('${p.id}')" title="Enviar recibo digital por WhatsApp" style="padding: 6px 10px; font-size: 0.8rem; background: rgba(37, 211, 102, 0.12); border: 1px solid rgba(37, 211, 102, 0.35); color: #25D366; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-weight: 700;">
+                            <span>📲</span> Recibo
+                        </button>
+                        <button type="button" class="btn-action-small" onclick="eliminarVentaPosAdmin('${p.id}', '${p.codigoPedido}')" title="Eliminar este registro de venta" style="padding: 6px 10px; font-size: 0.8rem; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #EF4444; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-weight: 700;">
+                            <span>🗑️</span> Eliminar
+                        </button>
                     </div>
                 </td>
             </tr>
         `;
     }).join('');
 }
+
+window.eliminarVentaPosAdmin = async function(id, codigo) {
+    if (!confirm(`¿Estás seguro de eliminar el registro de venta ${codigo || ''}?\n\nEsta acción borrará la venta permanentemente y restaurará el stock de los productos.`)) {
+        return;
+    }
+
+    // 1. Eliminación optimista inmediata en la UI (0ms)
+    const idx = (AdminState.pedidos || []).findIndex(p => p.id === id);
+    let removedPedido = null;
+    if (idx !== -1) {
+        removedPedido = AdminState.pedidos.splice(idx, 1)[0];
+        renderizarHistorialVentasPos();
+        actualizarBadgesNavegacion();
+    }
+    if (window.showToast) window.showToast(`Venta ${codigo || ''} eliminada 🗑️`, 'info');
+
+    // 2. Eliminación en el servidor
+    try {
+        const res = await fetch(`/api/admin/pedidos/${id}`, {
+            method: 'DELETE',
+            headers: getAuthHeaders()
+        });
+        if (!res.ok) {
+            throw new Error('Error al eliminar en servidor');
+        }
+        if (typeof actualizarDatosAdminSilencioso === 'function') {
+            actualizarDatosAdminSilencioso();
+        }
+    } catch (err) {
+        console.error('Error al eliminar venta POS:', err);
+        if (removedPedido) {
+            AdminState.pedidos.splice(idx, 0, removedPedido);
+            renderizarHistorialVentasPos();
+            actualizarBadgesNavegacion();
+        }
+        alert('No se pudo eliminar el registro en el servidor.');
+    }
+};
 
 window.reimprimirTicketPos = function(pedidoId) {
     const pedido = (AdminState.pedidos || []).find(p => p.id === pedidoId);
@@ -5188,3 +5355,4 @@ window.imprimirReciboPosActual = imprimirReciboPosActual;
 window.enviarReciboWhatsAppPosActual = enviarReciboWhatsAppPosActual;
 window.abrirModalArqueoCaja = abrirModalArqueoCaja;
 window.imprimirReporteArqueo = imprimirReporteArqueo;
+window.eliminarVentaPosAdmin = eliminarVentaPosAdmin;
