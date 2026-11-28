@@ -328,6 +328,9 @@ public class PedidoService {
         if (pedido.getClienteNombre() == null || pedido.getClienteNombre().isBlank()) {
             pedido.setClienteNombre("Cliente Mostrador");
         }
+        if (pedido.getMetodoPago() == null || pedido.getMetodoPago().isBlank()) {
+            pedido.setMetodoPago("VENTA_LOCAL");
+        }
 
         double subtotal = 0.0;
         if (pedido.getItems() != null) {
@@ -382,26 +385,28 @@ public class PedidoService {
                     ConfiguracionJuegos configJuegos = configJuegosRepository.findFirstByOrderByIdAsc()
                             .orElseGet(() -> configJuegosRepository.save(new ConfiguracionJuegos()));
 
-                    if (configJuegos.isAcumularPuntosPorCompra() && subtotal > 0) {
+                    if (pedido.getPuntosGanados() > 0) {
+                        puntosGanados = pedido.getPuntosGanados();
+                    } else if (configJuegos.isAcumularPuntosPorCompra() && subtotal > 0) {
                         if ("FIJO".equalsIgnoreCase(configJuegos.getModoPuntosCompra())) {
                             puntosGanados = Math.max(0, configJuegos.getPuntosFijosPorCompra());
                         } else if (configJuegos.getPesosPorPuntoAcumulado() > 0) {
                             puntosGanados = (int) (subtotal / configJuegos.getPesosPorPuntoAcumulado());
                         }
+                    }
 
-                        if (puntosGanados > 0) {
-                            cliente.setGranipoints(cliente.getGranipoints() + puntosGanados);
-                            TransaccionPuntos trans = new TransaccionPuntos(
-                                    cliente.getId(),
-                                    cliente.getTelefono(),
-                                    cliente.getNombre(),
-                                    "COMPRA_LOCAL",
-                                    puntosGanados,
-                                    cliente.getGranipoints(),
-                                    "🏪 +" + puntosGanados + " GraniPoints por tu compra en el local (" + codigo + ")",
-                                    codigo);
-                            transaccionRepository.save(trans);
-                        }
+                    if (puntosGanados > 0) {
+                        cliente.setGranipoints(cliente.getGranipoints() + puntosGanados);
+                        TransaccionPuntos trans = new TransaccionPuntos(
+                                cliente.getId(),
+                                cliente.getTelefono(),
+                                cliente.getNombre(),
+                                "COMPRA_LOCAL",
+                                puntosGanados,
+                                cliente.getGranipoints(),
+                                "🏪 +" + puntosGanados + " GraniPoints por tu compra en el local (" + codigo + ")",
+                                codigo);
+                        transaccionRepository.save(trans);
                     }
 
                     if (configJuegos.isOtorgarGirosPorCompra() && subtotal > 0) {

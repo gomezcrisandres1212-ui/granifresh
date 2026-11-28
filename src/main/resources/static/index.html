@@ -1222,7 +1222,7 @@
                     <div class="admin-drawer-group">
                         <div class="admin-drawer-group-title">💼 OPERACIÓN & VENTAS</div>
 
-                        <button type="button" class="admin-drawer-item admin-nav-pill active" data-tab="dashboard" id="adm-nav-dashboard">
+                        <button type="button" class="admin-drawer-item active" data-tab="dashboard" id="adm-nav-dashboard">
                             <div class="admin-drawer-item-left">
                                 <span class="admin-drawer-icon">📊</span>
                                 <div class="admin-drawer-info">
@@ -1233,7 +1233,7 @@
                             <span class="nav-badge" id="badge-nav-dashboard">0</span>
                         </button>
 
-                        <button type="button" class="admin-drawer-item admin-nav-pill btn-pill-pos" data-tab="pos" id="adm-nav-pos">
+                        <button type="button" class="admin-drawer-item btn-pill-pos" data-tab="pos" id="adm-nav-pos">
                             <div class="admin-drawer-item-left">
                                 <span class="admin-drawer-icon">🏪</span>
                                 <div class="admin-drawer-info">
@@ -1244,7 +1244,7 @@
                             <span class="admin-drawer-pos-tag">CAJA</span>
                         </button>
 
-                        <button type="button" class="admin-drawer-item admin-nav-pill" data-tab="pedidos" id="adm-nav-pedidos">
+                        <button type="button" class="admin-drawer-item" data-tab="pedidos" id="adm-nav-pedidos">
                             <div class="admin-drawer-item-left">
                                 <span class="admin-drawer-icon">🛵</span>
                                 <div class="admin-drawer-info">
@@ -1255,7 +1255,7 @@
                             <span class="nav-badge" id="badge-nav-pedidos-activos">0</span>
                         </button>
 
-                        <button type="button" class="admin-drawer-item admin-nav-pill" data-tab="historial" id="adm-nav-historial">
+                        <button type="button" class="admin-drawer-item" data-tab="historial" id="adm-nav-historial">
                             <div class="admin-drawer-item-left">
                                 <span class="admin-drawer-icon">📜</span>
                                 <div class="admin-drawer-info">
@@ -1271,7 +1271,7 @@
                     <div class="admin-drawer-group">
                         <div class="admin-drawer-group-title">🍧 CATÁLOGO & SERVICIOS</div>
 
-                        <button type="button" class="admin-drawer-item admin-nav-pill" data-tab="catalogo" id="adm-nav-catalogo">
+                        <button type="button" class="admin-drawer-item" data-tab="catalogo" id="adm-nav-catalogo">
                             <div class="admin-drawer-item-left">
                                 <span class="admin-drawer-icon">🥤</span>
                                 <div class="admin-drawer-info">
@@ -1282,7 +1282,7 @@
                             <span class="nav-badge" id="badge-nav-total-productos">0</span>
                         </button>
 
-                        <button type="button" class="admin-drawer-item admin-nav-pill" data-tab="servicios" id="adm-nav-servicios">
+                        <button type="button" class="admin-drawer-item" data-tab="servicios" id="adm-nav-servicios">
                             <div class="admin-drawer-item-left">
                                 <span class="admin-drawer-icon">🎪</span>
                                 <div class="admin-drawer-info">
@@ -1298,7 +1298,7 @@
                     <div class="admin-drawer-group">
                         <div class="admin-drawer-group-title">🎁 FIDELIZACIÓN & GAMIFICACIÓN</div>
 
-                        <button type="button" class="admin-drawer-item admin-nav-pill" data-tab="clientes" id="adm-nav-clientes">
+                        <button type="button" class="admin-drawer-item" data-tab="clientes" id="adm-nav-clientes">
                             <div class="admin-drawer-item-left">
                                 <span class="admin-drawer-icon">🌟</span>
                                 <div class="admin-drawer-info">
@@ -1309,7 +1309,7 @@
                             <span class="nav-badge" id="badge-nav-clientes">0</span>
                         </button>
 
-                        <button type="button" class="admin-drawer-item admin-nav-pill" data-tab="juegos" id="adm-nav-juegos">
+                        <button type="button" class="admin-drawer-item" data-tab="juegos" id="adm-nav-juegos">
                             <div class="admin-drawer-item-left">
                                 <span class="admin-drawer-icon">🎮</span>
                                 <div class="admin-drawer-info">
@@ -1324,7 +1324,7 @@
                     <div class="admin-drawer-group">
                         <div class="admin-drawer-group-title">⚙️ CONFIGURACIÓN & SISTEMA</div>
 
-                        <button type="button" class="admin-drawer-item admin-nav-pill" data-tab="config" id="adm-nav-config">
+                        <button type="button" class="admin-drawer-item" data-tab="config" id="adm-nav-config">
                             <div class="admin-drawer-item-left">
                                 <span class="admin-drawer-icon">⚙️</span>
                                 <div class="admin-drawer-info">
@@ -1334,7 +1334,7 @@
                             </div>
                         </button>
 
-                        <button type="button" class="admin-drawer-item admin-nav-pill" data-tab="admins" id="adm-nav-admins">
+                        <button type="button" class="admin-drawer-item" data-tab="admins" id="adm-nav-admins">
                             <div class="admin-drawer-item-left">
                                 <span class="admin-drawer-icon">👥</span>
                                 <div class="admin-drawer-info">
@@ -1632,55 +1632,61 @@
                                     </div>
                                 </div>
 
-                                <!-- Selector de Método de Pago -->
-                                <div class="pos-payment-methods-box">
-                                    <span class="pos-box-label">Método de Pago:</span>
-                                    <div class="pos-methods-grid">
-                                        <button type="button" class="pos-method-btn active" data-method="EFECTIVO" onclick="seleccionarMetodoPagoPos('EFECTIVO')">
-                                            <span class="pos-meth-icon">💵</span>
-                                            <span>Efectivo</span>
-                                        </button>
-                                        <button type="button" class="pos-method-btn" data-method="NEQUI" onclick="seleccionarMetodoPagoPos('NEQUI')">
-                                            <span class="pos-meth-icon">📱</span>
-                                            <span>Nequi / QR</span>
-                                        </button>
-                                        <button type="button" class="pos-method-btn" data-method="TARJETA" onclick="seleccionarMetodoPagoPos('TARJETA')">
-                                            <span class="pos-meth-icon">💳</span>
-                                            <span>Datáfono</span>
-                                        </button>
+                                <!-- SECCIÓN CLIENTE & PUNTOS (VENTA LOCAL) -->
+                                <div class="pos-customer-loyalty-section">
+                                    <div class="pos-section-subhead">
+                                        <span class="pos-subhead-icon">👤</span>
+                                        <span>Datos del Cliente &amp; Fidelización</span>
                                     </div>
-                                </div>
 
-                                <!-- Calculadora de Cambio Rápido para Efectivo -->
-                                <div class="pos-cash-calculator-box" id="pos-cash-calculator">
-                                    <div class="pos-cash-input-row">
-                                        <label for="pos-paga-con-input">Paga con:</label>
-                                        <div class="pos-currency-input-wrap">
-                                            <span class="pos-currency-symbol">$</span>
-                                            <input type="number" id="pos-paga-con-input" placeholder="0" oninput="calcularCambioPos()">
+                                    <div class="pos-client-inputs-grid">
+                                        <div class="pos-field-group">
+                                            <label for="pos-input-cliente-nombre">Nombre del Cliente:</label>
+                                            <input type="text" id="pos-input-cliente-nombre" placeholder="Nombre completo" oninput="actualizarClientePos()">
+                                        </div>
+                                        <div class="pos-field-group">
+                                            <label for="pos-input-cliente-tel">Celular / WhatsApp:</label>
+                                            <input type="tel" id="pos-input-cliente-tel" placeholder="Buscar por número..." oninput="buscarClientePosEnVivo()">
                                         </div>
                                     </div>
-                                    <!-- Billetes rápidos -->
-                                    <div class="pos-fast-bills-row">
-                                        <button type="button" class="pos-bill-chip" onclick="aplicarBilletePos('EXACTO')">Exacto</button>
-                                        <button type="button" class="pos-bill-chip" onclick="aplicarBilletePos(20000)">$20k</button>
-                                        <button type="button" class="pos-bill-chip" onclick="aplicarBilletePos(50000)">$50k</button>
-                                        <button type="button" class="pos-bill-chip" onclick="aplicarBilletePos(100000)">$100k</button>
-                                    </div>
-                                    <!-- Display Devuelta -->
-                                    <div class="pos-cambio-display" id="pos-cambio-display">
-                                        <span>Devuelta / Cambio:</span>
-                                        <strong id="pos-cambio-valor">$0</strong>
-                                    </div>
-                                </div>
 
-                                <!-- Cliente Opcional (GraniPoints) -->
-                                <div class="pos-customer-loyalty-box">
-                                    <div class="pos-cust-input-wrap">
-                                        <span class="pos-cust-icon">⭐</span>
-                                        <input type="tel" id="pos-input-cliente-tel" placeholder="Celular cliente (acumular GraniPoints)" oninput="buscarClientePosEnVivo()">
+                                    <!-- Tarjeta de Estado del Cliente (Registrado vs No Registrado) -->
+                                    <div id="pos-client-status-card" class="pos-client-status-card" style="display:none;"></div>
+
+                                    <!-- Bloque para registrar al cliente en el Club si no está registrado -->
+                                    <div id="pos-quick-register-box" class="pos-quick-register-box" style="display:none;">
+                                        <div class="pos-reg-header">
+                                            <span class="pos-reg-title">✨ Registrar en Club GraniPoints</span>
+                                            <span class="badge-welcome-pts" id="pos-badge-welcome-pts">+50 pts bienvenida</span>
+                                        </div>
+                                        <p class="pos-reg-desc">Crea una cuenta con su número y contraseña para que pueda ganar premios y canjear granizados.</p>
+                                        <div class="pos-reg-inputs">
+                                            <div class="pos-reg-pass-wrap">
+                                                <input type="password" id="pos-input-cliente-pass" placeholder="Crear contraseña (mínimo 4 caracteres)">
+                                                <button type="button" class="btn-toggle-pos-pass" onclick="togglePasswordVisibilidad('pos-input-cliente-pass', this)" title="Ver contraseña">👁️</button>
+                                            </div>
+                                            <button type="button" class="btn-pos-register-client" id="btn-pos-register-client" onclick="registrarClienteDesdePos()">
+                                                ⭐ Registrar Cliente
+                                            </button>
+                                        </div>
                                     </div>
-                                    <div id="pos-cust-info-badge" class="pos-cust-info-badge" style="display:none;"></div>
+
+                                    <!-- Bloque de Asignación de Puntos Manual por Compra (para cliente registrado) -->
+                                    <div id="pos-manual-points-box" class="pos-manual-points-box" style="display:none;">
+                                        <div class="pos-manual-pts-head">
+                                            <label for="pos-input-puntos-manuales">⭐ Otorgar Puntos Manuales por esta Compra:</label>
+                                            <span class="pos-pts-preview" id="pos-pts-preview-label">10 pts</span>
+                                        </div>
+                                        <div class="pos-manual-pts-row">
+                                            <input type="number" id="pos-input-puntos-manuales" min="0" value="10" placeholder="Pts a sumar" oninput="actualizarPuntosManualesPos()">
+                                            <div class="pos-pts-chips">
+                                                <button type="button" class="pos-chip-pts" onclick="asignarPuntosManualesPos(10)">+10</button>
+                                                <button type="button" class="pos-chip-pts" onclick="asignarPuntosManualesPos(25)">+25</button>
+                                                <button type="button" class="pos-chip-pts" onclick="asignarPuntosManualesPos(50)">+50</button>
+                                                <button type="button" class="pos-chip-pts" onclick="asignarPuntosManualesPos(100)">+100</button>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <!-- Botón Principal de Cobro -->
@@ -4231,8 +4237,8 @@
     </div>
 
     <!-- Scripts de la aplicación -->
-    <script src="/js/granizados.js?v=24.0"></script>
-    <script src="/js/admin.js?v=24.0"></script>
+    <script src="/js/granizados.js?v=25.0"></script>
+    <script src="/js/admin.js?v=25.0"></script>
 </body>
 
 </html>

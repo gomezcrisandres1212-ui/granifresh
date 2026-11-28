@@ -5116,23 +5116,33 @@ function eliminarItemPos(index) {
 function limpiarTicketPos() {
     AdminState.posTicket = {
         items: [],
-        metodoPago: AdminState.posTicket ? AdminState.posTicket.metodoPago : 'EFECTIVO',
-        pagaCon: 0,
+        metodoPago: 'VENTA_LOCAL',
         clienteTel: '',
-        clienteNombre: 'Cliente Mostrador'
+        clienteNombre: 'Cliente Mostrador',
+        puntosGanados: 10
     };
 
-    const inputPagaCon = document.getElementById('pos-paga-con-input');
-    if (inputPagaCon) inputPagaCon.value = '';
+    const inputNombre = document.getElementById('pos-input-cliente-nombre');
+    if (inputNombre) inputNombre.value = '';
 
     const inputTel = document.getElementById('pos-input-cliente-tel');
     if (inputTel) inputTel.value = '';
 
-    const badgeCust = document.getElementById('pos-cust-info-badge');
-    if (badgeCust) {
-        badgeCust.style.display = 'none';
-        badgeCust.innerHTML = '';
+    const inputPass = document.getElementById('pos-input-cliente-pass');
+    if (inputPass) inputPass.value = '';
+
+    const statusCard = document.getElementById('pos-client-status-card');
+    if (statusCard) {
+        statusCard.style.display = 'none';
+        statusCard.className = 'pos-client-status-card';
+        statusCard.innerHTML = '';
     }
+
+    const regBox = document.getElementById('pos-quick-register-box');
+    if (regBox) regBox.style.display = 'none';
+
+    const manualBox = document.getElementById('pos-manual-points-box');
+    if (manualBox) manualBox.style.display = 'none';
 
     renderizarTicketPos();
 }
@@ -5159,7 +5169,6 @@ function renderizarTicketPos() {
         if (elTotalAmount) elTotalAmount.textContent = '$0';
         if (elBtnAmount) elBtnAmount.textContent = '$0';
         if (elBtnCheckout) elBtnCheckout.disabled = true;
-        calcularCambioPos();
         return;
     }
 
@@ -5192,103 +5201,171 @@ function renderizarTicketPos() {
     if (elTotalAmount) elTotalAmount.textContent = fmtMoney(montoTotal);
     if (elBtnAmount) elBtnAmount.textContent = fmtMoney(montoTotal);
     if (elBtnCheckout) elBtnCheckout.disabled = false;
-
-    calcularCambioPos();
 }
 
 function seleccionarMetodoPagoPos(metodo) {
     if (!AdminState.posTicket) AdminState.posTicket = { items: [] };
-    AdminState.posTicket.metodoPago = metodo;
-
-    document.querySelectorAll('.pos-method-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.getAttribute('data-method') === metodo);
-    });
-
-    const boxCalc = document.getElementById('pos-cash-calculator');
-    if (boxCalc) {
-        boxCalc.style.display = metodo === 'EFECTIVO' ? 'flex' : 'none';
-    }
-
-    calcularCambioPos();
+    AdminState.posTicket.metodoPago = metodo || 'VENTA_LOCAL';
 }
 
-function aplicarBilletePos(valor) {
-    const total = (AdminState.posTicket?.items || []).reduce((s, it) => s + (it.precioUnitario * it.cantidad), 0);
-    const input = document.getElementById('pos-paga-con-input');
-    if (!input) return;
+function aplicarBilletePos(valor) {}
+function calcularCambioPos() {}
 
-    if (valor === 'EXACTO') {
-        input.value = total;
-    } else {
-        input.value = Number(valor);
-    }
-
-    calcularCambioPos();
-}
-
-function calcularCambioPos() {
-    const total = (AdminState.posTicket?.items || []).reduce((s, it) => s + (it.precioUnitario * it.cantidad), 0);
-    const input = document.getElementById('pos-paga-con-input');
-    const displayValor = document.getElementById('pos-cambio-valor');
-    if (!displayValor) return;
-
-    const pagaCon = Number(input?.value || 0);
-    const metodo = AdminState.posTicket?.metodoPago || 'EFECTIVO';
-
-    if (metodo !== 'EFECTIVO') {
-        displayValor.textContent = '$0';
-        return;
-    }
-
-    if (pagaCon <= 0) {
-        displayValor.textContent = '$0';
-        displayValor.style.color = '#34D399';
-        return;
-    }
-
-    const cambio = pagaCon - total;
-    if (cambio < 0) {
-        displayValor.textContent = `Faltan ${fmtMoney(Math.abs(cambio))}`;
-        displayValor.style.color = '#EF4444';
-    } else {
-        displayValor.textContent = fmtMoney(cambio);
-        displayValor.style.color = '#34D399';
-    }
+function actualizarClientePos() {
+    const inputNombre = document.getElementById('pos-input-cliente-nombre');
+    if (!AdminState.posTicket) AdminState.posTicket = { items: [] };
+    AdminState.posTicket.clienteNombre = (inputNombre?.value || '').trim() || 'Cliente Mostrador';
 }
 
 function buscarClientePosEnVivo() {
-    const input = document.getElementById('pos-input-cliente-tel');
-    const badge = document.getElementById('pos-cust-info-badge');
-    if (!input || !badge) return;
+    const inputTel = document.getElementById('pos-input-cliente-tel');
+    const inputNombre = document.getElementById('pos-input-cliente-nombre');
+    const statusCard = document.getElementById('pos-client-status-card');
+    const regBox = document.getElementById('pos-quick-register-box');
+    const manualBox = document.getElementById('pos-manual-points-box');
 
-    const raw = input.value.trim();
+    if (!inputTel || !statusCard) return;
+
+    const raw = inputTel.value.trim();
     const tel = raw.replace(/\D/g, '');
+
+    if (!AdminState.posTicket) AdminState.posTicket = { items: [] };
 
     if (tel.length >= 7) {
         const cl = (AdminState.clientes || []).find(c => (c.telefono || '').replace(/\D/g, '').includes(tel));
         if (cl) {
             AdminState.posTicket.clienteTel = cl.telefono;
             AdminState.posTicket.clienteNombre = cl.nombre || 'Cliente';
-            badge.style.display = 'flex';
-            badge.innerHTML = `⭐ <b>${cl.nombre}</b> · <span class="admin-badge-granipoints">${cl.granipoints || 0} pts</span>`;
+            if (inputNombre && (!inputNombre.value || inputNombre.value === 'Cliente Mostrador')) {
+                inputNombre.value = cl.nombre;
+            }
+
+            statusCard.style.display = 'flex';
+            statusCard.className = 'pos-client-status-card registered';
+            statusCard.innerHTML = `
+                <div><span>✅ Cliente Registrado: <b>${cl.nombre}</b></span></div>
+                <span class="pos-cust-granipoints-pill">⭐ ${cl.granipoints || 0} pts</span>
+            `;
+
+            if (regBox) regBox.style.display = 'none';
+            if (manualBox) {
+                manualBox.style.display = 'flex';
+                actualizarPuntosManualesPos();
+            }
         } else {
             AdminState.posTicket.clienteTel = tel;
-            AdminState.posTicket.clienteNombre = 'Cliente Mostrador';
-            badge.style.display = 'flex';
-            badge.innerHTML = `📱 Tel: <b>${tel}</b> (Cliente nuevo · Acumulará puntos)`;
+            statusCard.style.display = 'flex';
+            statusCard.className = 'pos-client-status-card not-registered';
+            statusCard.innerHTML = `
+                <div><span>📱 Tel: <b>${tel}</b></span></div>
+                <span style="font-size:0.75rem; font-weight:700;">No registrado en Club</span>
+            `;
+
+            if (regBox) {
+                regBox.style.display = 'flex';
+                const welcomePts = AdminState.configJuegos?.puntosBienvenidaRegistro || 50;
+                const welcomeBadge = document.getElementById('pos-badge-welcome-pts');
+                if (welcomeBadge) welcomeBadge.textContent = `+${welcomePts} pts bienvenida`;
+            }
+            if (manualBox) manualBox.style.display = 'none';
         }
     } else {
         AdminState.posTicket.clienteTel = '';
-        AdminState.posTicket.clienteNombre = 'Cliente Mostrador';
-        badge.style.display = 'none';
-        badge.innerHTML = '';
+        statusCard.style.display = 'none';
+        statusCard.innerHTML = '';
+        if (regBox) regBox.style.display = 'none';
+        if (manualBox) manualBox.style.display = 'none';
+    }
+}
+
+async function registrarClienteDesdePos() {
+    const inputNombre = document.getElementById('pos-input-cliente-nombre');
+    const inputTel = document.getElementById('pos-input-cliente-tel');
+    const inputPass = document.getElementById('pos-input-cliente-pass');
+    const btnReg = document.getElementById('btn-pos-register-client');
+
+    const nombre = (inputNombre?.value || '').trim();
+    const telefono = (inputTel?.value || '').trim().replace(/\D/g, '');
+    const contrasena = (inputPass?.value || '').trim();
+
+    if (!nombre || nombre.length < 2) {
+        if (window.showToast) window.showToast('Por favor escribe el nombre del cliente.', 'warning');
+        if (inputNombre) inputNombre.focus();
+        return;
+    }
+    if (!telefono || telefono.length < 7) {
+        if (window.showToast) window.showToast('Por favor escribe un número de teléfono/WhatsApp válido.', 'warning');
+        if (inputTel) inputTel.focus();
+        return;
+    }
+    if (!contrasena || contrasena.length < 4) {
+        if (window.showToast) window.showToast('La contraseña debe tener al menos 4 caracteres.', 'warning');
+        if (inputPass) inputPass.focus();
+        return;
+    }
+
+    if (btnReg) {
+        btnReg.disabled = true;
+        btnReg.textContent = '⏳ Registrando...';
+    }
+
+    try {
+        const res = await fetch('/api/admin/clientes/registro-rapido', {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ nombre, telefono, contrasena })
+        });
+        const data = await res.json();
+        if (res.ok && data.exito) {
+            if (!AdminState.clientes) AdminState.clientes = [];
+            AdminState.clientes.push(data.cliente);
+            if (inputPass) inputPass.value = '';
+
+            if (window.showToast) {
+                window.showToast(`¡Cliente ${data.cliente.nombre} registrado con éxito! 🎉`, 'success');
+            }
+
+            buscarClientePosEnVivo();
+            cargarClientesAdmin();
+        } else {
+            alert('Error al registrar cliente: ' + (data.error || 'No se pudo crear la cuenta'));
+        }
+    } catch (e) {
+        console.error('Error al registrar cliente desde POS:', e);
+        alert('Error de conexión al registrar cliente');
+    } finally {
+        if (btnReg) {
+            btnReg.disabled = false;
+            btnReg.textContent = '⭐ Registrar Cliente';
+        }
+    }
+}
+
+function asignarPuntosManualesPos(pts) {
+    const input = document.getElementById('pos-input-puntos-manuales');
+    if (input) {
+        input.value = pts;
+        actualizarPuntosManualesPos();
+    }
+}
+
+function actualizarPuntosManualesPos() {
+    const input = document.getElementById('pos-input-puntos-manuales');
+    const label = document.getElementById('pos-pts-preview-label');
+    const pts = Math.max(0, parseInt(input?.value || '0', 10));
+
+    if (!AdminState.posTicket) AdminState.posTicket = { items: [] };
+    AdminState.posTicket.puntosGanados = pts;
+
+    if (label) {
+        label.textContent = pts > 0 ? `+${pts} pts por compra` : '0 pts';
     }
 }
 
 async function procesarCobroPos() {
     const ticket = AdminState.posTicket;
     if (!ticket || !ticket.items || ticket.items.length === 0) {
-        if (window.showToast) window.showToast('El ticket está vacío. Selecciona algún granizado.', 'warning');
+        if (window.showToast) window.showToast('El ticket está vacío. Selecciona algún granizado del catálogo.', 'warning');
         return;
     }
 
@@ -5298,11 +5375,20 @@ async function procesarCobroPos() {
         btn.innerHTML = `<span>⏳</span> Registrando venta...`;
     }
 
+    const inputNombre = document.getElementById('pos-input-cliente-nombre');
+    const inputTel = document.getElementById('pos-input-cliente-tel');
+    const inputPts = document.getElementById('pos-input-puntos-manuales');
+
+    const clienteNombre = (inputNombre?.value || ticket.clienteNombre || 'Cliente Mostrador').trim();
+    const clienteTelefono = (inputTel?.value || ticket.clienteTel || '').trim();
+    const puntosGanados = Number(inputPts?.value || ticket.puntosGanados || 0);
+
     const payload = {
-        clienteNombre: ticket.clienteNombre || 'Cliente Mostrador',
-        clienteTelefono: ticket.clienteTel || '',
-        metodoPago: ticket.metodoPago || 'EFECTIVO',
+        clienteNombre: clienteNombre,
+        clienteTelefono: clienteTelefono,
+        metodoPago: 'VENTA_LOCAL',
         tipoEntrega: 'PRESENCIAL',
+        puntosGanados: puntosGanados,
         items: ticket.items.map(it => ({
             granizadoId: it.granizadoId,
             granizadoNombre: it.granizadoNombre,
@@ -5324,12 +5410,9 @@ async function procesarCobroPos() {
             const pedido = data.pedido;
             AdminState.posUltimoPedido = pedido;
 
-            // Guardar cálculo de cambio para el recibo
-            const inputPagaCon = document.getElementById('pos-paga-con-input');
-            const pagaCon = Number(inputPagaCon?.value || pedido.total);
             AdminState.posUltimoCambio = {
-                pagaCon: Math.max(pagaCon, pedido.total),
-                devuelta: Math.max(0, pagaCon - pedido.total)
+                pagaCon: pedido.total,
+                devuelta: 0
             };
 
             // Renderizar preview de recibo
@@ -5342,11 +5425,18 @@ async function procesarCobroPos() {
             // Limpiar ticket para la siguiente venta
             limpiarTicketPos();
 
-            // Refrescar métricas del Dashboard e inventario
+            // Refrescar métricas del Dashboard, inventario y clientes
             cargarDashboard();
             renderizarHistorialVentasPos();
+            cargarClientesAdmin();
 
-            if (window.showToast) window.showToast(`¡Venta ${pedido.codigoPedido} completada!`, 'success');
+            if (window.showToast) {
+                let msg = `¡Venta ${pedido.codigoPedido} completada!`;
+                if (puntosGanados > 0 && clienteTelefono) {
+                    msg += ` (+${puntosGanados} GraniPoints asignados)`;
+                }
+                window.showToast(msg, 'success');
+            }
         } else {
             alert('Error al registrar la venta: ' + (data.error || 'Ocurrió un error'));
         }
@@ -5844,7 +5934,7 @@ document.addEventListener('keydown', (e) => {
             if (items.length > 0 && !document.querySelector('.modal-overlay[style*="display: flex"]')) {
                 // Si el foco está en un input normal, no disparar a menos que sea el de cliente o paga con
                 const activeEl = document.activeElement;
-                if (!activeEl || activeEl.id === 'pos-paga-con-input' || activeEl.id === 'pos-input-cliente-tel') {
+                if (!activeEl || activeEl.id === 'pos-input-cliente-nombre' || activeEl.id === 'pos-input-cliente-tel' || activeEl.id === 'pos-input-puntos-manuales') {
                     procesarCobroPos();
                 }
             }
@@ -5866,7 +5956,11 @@ window.renderizarTicketPos = renderizarTicketPos;
 window.seleccionarMetodoPagoPos = seleccionarMetodoPagoPos;
 window.aplicarBilletePos = aplicarBilletePos;
 window.calcularCambioPos = calcularCambioPos;
+window.actualizarClientePos = actualizarClientePos;
 window.buscarClientePosEnVivo = buscarClientePosEnVivo;
+window.registrarClienteDesdePos = registrarClienteDesdePos;
+window.asignarPuntosManualesPos = asignarPuntosManualesPos;
+window.actualizarPuntosManualesPos = actualizarPuntosManualesPos;
 window.procesarCobroPos = procesarCobroPos;
 window.cerrarModalPosYReiniciar = cerrarModalPosYReiniciar;
 window.imprimirReciboPosActual = imprimirReciboPosActual;

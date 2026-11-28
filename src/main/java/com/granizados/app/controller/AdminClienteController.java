@@ -44,6 +44,23 @@ public class AdminClienteController {
         }
     }
 
+    @PostMapping("/registro-rapido")
+    public ResponseEntity<?> registrarClienteRapido(@RequestBody Map<String, String> payload) {
+        try {
+            Cliente nuevo = clienteService.registrarRapidoAdmin(payload);
+            return ResponseEntity.ok(Map.of(
+                    "exito", true,
+                    "mensaje", "Cliente registrado exitosamente en el Club GraniPoints",
+                    "cliente", nuevo
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "exito", false,
+                    "error", e.getMessage() != null ? e.getMessage() : "Error al registrar cliente"
+            ));
+        }
+    }
+
     @PostMapping("/{id}/puntos")
     public ResponseEntity<?> ajustarPuntos(@PathVariable String id, @RequestBody AjustePuntosDTO dto) {
         try {

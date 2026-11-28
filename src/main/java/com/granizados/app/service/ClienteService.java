@@ -232,6 +232,62 @@ public class ClienteService {
         clienteRepository.delete(cliente);
     }
 
+    public Cliente registrarRapidoAdmin(Map<String, String> payload) {
+        String nombre = payload.get("nombre");
+        String telefono = payload.get("telefono");
+        String contrasena = payload.get("contrasena");
+
+        if (nombre == null || nombre.trim().length() < 2) {
+            throw new RuntimeException("El nombre del cliente es obligatorio.");
+        }
+        if (telefono == null || telefono.trim().length() < 7) {
+            throw new RuntimeException("El número de teléfono debe tener al menos 7 dígitos.");
+        }
+        if (contrasena == null || contrasena.trim().length() < 4) {
+            throw new RuntimeException("La contraseña debe tener al menos 4 caracteres.");
+        }
+
+        String telLimpio = telefono.replaceAll("[^0-9]", "").trim();
+        if (clienteRepository.findByTelefono(telLimpio).isPresent()) {
+            throw new RuntimeException("Ya existe un cliente registrado con el número " + telLimpio);
+        }
+
+        ConfiguracionJuegos config = configJuegosRepository.findFirstByOrderByIdAsc()
+                .orElseGet(() -> configJuegosRepository.save(new ConfiguracionJuegos()));
+
+        Cliente cliente = new Cliente();
+        cliente.setNombre(nombre.trim());
+        cliente.setTelefono(telLimpio);
+        cliente.setContrasenaHash(passwordEncoder.encode(contrasena.trim()));
+        cliente.setDireccionPredeterminada("Venta Presencial / Local");
+        cliente.setBarrioPredeterminado("Sede Local");
+        cliente.setIndicacionesPredeterminadas("Registrado en punto de venta POS");
+        cliente.setFechaRegistro(new Date());
+        cliente.setActivo(true);
+
+        int puntosBienvenida = config.getPuntosBienvenidaRegistro();
+        cliente.setGranipoints(puntosBienvenida);
+
+        Cliente guardado = clienteRepository.save(cliente);
+
+        if (puntosBienvenida > 0) {
+            TransaccionPuntos trans = new TransaccionPuntos(
+                    guardado.getId(),
+                    guardado.getTelefono(),
+                    guardado.getNombre(),
+                    "REGALO_BIENVENIDA",
+                    puntosBienvenida,
+                    puntosBienvenida,
+                    "🎉 ¡Bienvenido a GraniFresh! Regalo inicial de bienvenida en GraniPoints (Registro en Caja).",
+                    null
+            );
+            transaccionRepository.save(trans);
+        }
+
+        guardado.setContrasenaHash(null);
+        return guardado;
+    }
+
     public synchronized Map<String, Object> reclamarPremio(String telefono, String granizadoId) {
         String telLimpio = telefono.replaceAll("[^0-9]", "").trim();
         Cliente cliente = clienteRepository.findByTelefono(telLimpio)
