@@ -1803,7 +1803,7 @@ footer {
   background: rgba(2, 12, 7, 0.78);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  z-index: 200;
+  z-index: 99999 !important;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1922,6 +1922,19 @@ body:has(#admin-view.active) > nav:not(.admin-horizontal-nav-bar),
   padding: 0 !important;
   overflow: hidden !important;
   pointer-events: none !important;
+}
+
+/* Ocultar o enviar al fondo el header público y marquesina cuando el carrito o modales están abiertos */
+body.cart-open .promo,
+body.cart-open > nav.client-store-nav,
+body.cart-open #client-store-nav,
+body:has(#modal-checkout.active) .promo,
+body:has(#modal-checkout.active) > nav.client-store-nav,
+body:has(#modal-checkout.active) #client-store-nav {
+  z-index: 30 !important;
+  pointer-events: none !important;
+  opacity: 0.2 !important;
+  transition: opacity 0.2s ease;
 }
 
 /* Los apartados / pestañas del panel administrativo NUNCA deben ocultarse */
@@ -3062,6 +3075,7 @@ nav.admin-horizontal-nav-bar {
    Panel Lateral Deslizante (Drawer PC) y Pantalla Completa (Móvil)
    ========================================================== */
 .modal-overlay#modal-checkout {
+  z-index: 100000 !important;
   padding: 0 !important;
   justify-content: flex-end !important;
   align-items: stretch !important;

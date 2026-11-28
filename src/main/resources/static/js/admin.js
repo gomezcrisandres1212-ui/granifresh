@@ -1077,19 +1077,38 @@ function renderizarTablaPedidos() {
     }).join('');
 }
 
-async function cambiarEstadoPedido(id, nuevoEstado) {
+function renderizarPedidosCocinaYRuta() {
+    actualizarConteosFiltrosPedidos();
+    renderizarTablaPedidos();
+}
+window.renderizarPedidosCocinaYRuta = renderizarPedidosCocinaYRuta;
+
+function renderizarHistorialAdmin() {
+    if (typeof cargarHistorialAdmin === 'function') {
+        cargarHistorialAdmin();
+    }
+}
+window.renderizarHistorialAdmin = renderizarHistorialAdmin;
+
+window.cambiarEstadoPedido = async function cambiarEstadoPedido(id, nuevoEstado) {
+    if (!id) return;
+
     // 1. Actualización Optimista Instantánea (0ms de espera)
-    const pedido = (AdminState.pedidos || []).find(p => p.id === id);
+    const pedido = (AdminState.pedidos || []).find(p => String(p.id) === String(id));
     const estadoAnterior = pedido ? pedido.estado : null;
     if (pedido) {
         pedido.estado = nuevoEstado;
-        renderizarPedidosCocinaYRuta();
-        renderizarHistorialVentasPos();
-        if (AdminState.pestañaActiva === 'historial') renderizarHistorialAdmin();
-        actualizarBadgesNavegacion();
+        actualizarConteosFiltrosPedidos();
+        renderizarTablaPedidos();
+        if (typeof renderizarHistorialVentasPos === 'function') renderizarHistorialVentasPos();
+        if (typeof renderizarPedidosUrgentesDashboard === 'function') renderizarPedidosUrgentesDashboard();
+        if (AdminState.pestañaActiva === 'historial' && typeof cargarHistorialAdmin === 'function') {
+            cargarHistorialAdmin();
+        }
+        if (typeof actualizarBadgesNavegacion === 'function') actualizarBadgesNavegacion();
     }
 
-    let msgToast = `Pedido actualizado a ${nuevoEstado.replace('_', ' ')}`;
+    let msgToast = `Pedido actualizado a ${nuevoEstado.replace(/_/g, ' ')}`;
     if (nuevoEstado === 'ENTREGADO') {
         msgToast = '🎉 Pedido entregado: Archivado en Historial & Auditoría';
     } else if (nuevoEstado === 'EN_CAMINO') {
@@ -1118,13 +1137,15 @@ async function cambiarEstadoPedido(id, nuevoEstado) {
         // Revertir si falló
         if (pedido && estadoAnterior) {
             pedido.estado = estadoAnterior;
-            renderizarPedidosCocinaYRuta();
-            renderizarHistorialVentasPos();
-            actualizarBadgesNavegacion();
+            actualizarConteosFiltrosPedidos();
+            renderizarTablaPedidos();
+            if (typeof renderizarHistorialVentasPos === 'function') renderizarHistorialVentasPos();
+            if (typeof renderizarPedidosUrgentesDashboard === 'function') renderizarPedidosUrgentesDashboard();
+            if (typeof actualizarBadgesNavegacion === 'function') actualizarBadgesNavegacion();
         }
         if (window.showToast) window.showToast('Error de red al actualizar pedido', 'error');
     }
-}
+};
 
 window.eliminarPedidoAdmin = async function (id, codigo) {
     if (!confirm(`¿Estás seguro de eliminar el pedido ${codigo || ''}? Esta acción lo borrará permanentemente de los registros.`)) {
@@ -1132,14 +1153,16 @@ window.eliminarPedidoAdmin = async function (id, codigo) {
     }
 
     // Actualización optimista inmediata
-    const idx = (AdminState.pedidos || []).findIndex(p => p.id === id);
+    const idx = (AdminState.pedidos || []).findIndex(p => String(p.id) === String(id));
     let removedPedido = null;
     if (idx !== -1) {
         removedPedido = AdminState.pedidos.splice(idx, 1)[0];
-        renderizarPedidosCocinaYRuta();
-        renderizarHistorialVentasPos();
-        if (AdminState.pestañaActiva === 'historial') renderizarHistorialAdmin();
-        actualizarBadgesNavegacion();
+        actualizarConteosFiltrosPedidos();
+        renderizarTablaPedidos();
+        if (typeof renderizarHistorialVentasPos === 'function') renderizarHistorialVentasPos();
+        if (typeof renderizarPedidosUrgentesDashboard === 'function') renderizarPedidosUrgentesDashboard();
+        if (AdminState.pestañaActiva === 'historial' && typeof cargarHistorialAdmin === 'function') cargarHistorialAdmin();
+        if (typeof actualizarBadgesNavegacion === 'function') actualizarBadgesNavegacion();
     }
     if (window.showToast) window.showToast(`Pedido ${codigo || ''} eliminado permanentemente 🗑️`, 'info');
 
@@ -1156,11 +1179,13 @@ window.eliminarPedidoAdmin = async function (id, codigo) {
         }
     } catch (err) {
         console.error('Error al eliminar pedido:', err);
-        if (removedPedido) {
+        if (removedPedido && idx !== -1) {
             AdminState.pedidos.splice(idx, 0, removedPedido);
-            renderizarPedidosCocinaYRuta();
-            renderizarHistorialVentasPos();
-            actualizarBadgesNavegacion();
+            actualizarConteosFiltrosPedidos();
+            renderizarTablaPedidos();
+            if (typeof renderizarHistorialVentasPos === 'function') renderizarHistorialVentasPos();
+            if (typeof renderizarPedidosUrgentesDashboard === 'function') renderizarPedidosUrgentesDashboard();
+            if (typeof actualizarBadgesNavegacion === 'function') actualizarBadgesNavegacion();
         }
         alert('Error al conectar con el servidor para eliminar el pedido');
     }
@@ -5356,3 +5381,7 @@ window.enviarReciboWhatsAppPosActual = enviarReciboWhatsAppPosActual;
 window.abrirModalArqueoCaja = abrirModalArqueoCaja;
 window.imprimirReporteArqueo = imprimirReporteArqueo;
 window.eliminarVentaPosAdmin = eliminarVentaPosAdmin;
+window.cambiarEstadoPedido = cambiarEstadoPedido;
+window.renderizarPedidosCocinaYRuta = renderizarPedidosCocinaYRuta;
+window.renderizarHistorialAdmin = renderizarHistorialAdmin;
+window.eliminarPedidoAdmin = eliminarPedidoAdmin;

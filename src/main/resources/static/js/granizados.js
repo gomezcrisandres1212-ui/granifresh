@@ -2164,6 +2164,8 @@
     irAPasoCheckout(pasoInicial || 1);
     var modal = $("#modal-checkout");
     if (modal) modal.classList.add("active");
+    document.body.classList.add("cart-open");
+    document.body.classList.add("modal-open");
   };
 
   var btnOk = $("#ok");
@@ -2268,6 +2270,8 @@
 
       // Cerrar Checkout
       $("#modal-checkout").classList.remove("active");
+      document.body.classList.remove("cart-open");
+      document.body.classList.remove("modal-open");
 
       // Mostrar Éxito
       var cod = pedidoGuardado.codigoPedido || resJson.codigoPedido || "GRZ-" + Math.floor(10000 + Math.random() * 90000);
@@ -2655,6 +2659,8 @@
   // 15. Modal Helpers
   window.cerrarModales = function () {
     $$(".modal-overlay").forEach(function (m) { m.classList.remove("active"); });
+    document.body.classList.remove("cart-open");
+    document.body.classList.remove("modal-open");
   };
 
   $$(".modal-overlay").forEach(function (overlay) {
