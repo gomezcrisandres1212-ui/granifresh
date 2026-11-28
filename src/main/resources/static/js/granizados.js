@@ -56,12 +56,22 @@
     }
 
     var aj = heroCarouselState.ajuste || { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 };
-    var imgStyle = 'object-fit:' + aj.fit + ';object-position:' + aj.posX + '% ' + aj.posY + '%;transform:scale(' + aj.zoom + ') translateZ(0);';
 
     track.innerHTML = imgs.map(function (src, i) {
+      var devKey = heroCarouselState.isMobile ? 'mobile' : 'desktop';
+      var cal = (heroCarouselState.calibraciones && heroCarouselState.calibraciones[src] && heroCarouselState.calibraciones[src][devKey])
+        ? heroCarouselState.calibraciones[src][devKey]
+        : aj;
+
+      var fit = cal.fit || 'cover';
+      var zoom = (cal.zoom !== undefined && cal.zoom !== null) ? cal.zoom : 1.0;
+      var posX = (cal.posX !== undefined && cal.posX !== null) ? cal.posX : 50;
+      var posY = (cal.posY !== undefined && cal.posY !== null) ? cal.posY : 50;
+      var individualStyle = 'object-fit:' + fit + ';object-position:' + posX + '% ' + posY + '%;transform:scale(' + zoom + ') translateZ(0);';
+
       return (
         '<div class="hero-slide' + (i === heroCarouselState.currentIndex ? " active" : "") + '" data-idx="' + i + '">' +
-          '<img src="' + src + '" alt="Granifresh Portada ' + (i + 1) + '" class="hero-slide-img" style="' + imgStyle + '" />' +
+          '<img src="' + src + '" alt="Granifresh Portada ' + (i + 1) + '" class="hero-slide-img" style="' + individualStyle + '" />' +
         '</div>'
       );
     }).join("");
@@ -180,8 +190,12 @@
   function actualizarHeroCarousel(cfg) {
     if (!cfg) return;
 
+    var isMobileHero = (window.innerWidth <= 768) || (window.matchMedia && window.matchMedia("(max-width: 768px)").matches);
     var imgs = [];
-    if (Array.isArray(cfg.imagenesHero) && cfg.imagenesHero.length > 0) {
+
+    if (isMobileHero && Array.isArray(cfg.imagenesHeroMobile) && cfg.imagenesHeroMobile.length > 0) {
+      imgs = cfg.imagenesHeroMobile;
+    } else if (Array.isArray(cfg.imagenesHero) && cfg.imagenesHero.length > 0) {
       imgs = cfg.imagenesHero;
     } else if (cfg.imagenHeroPrincipal && cfg.imagenHeroPrincipal.trim()) {
       imgs = [cfg.imagenHeroPrincipal.trim()];
@@ -189,9 +203,20 @@
       imgs = ["/img/granifresh-logo.jpg"];
     }
 
+    var calibraciones = {};
+    if (cfg.heroCalibracionesJson) {
+      try {
+        calibraciones = JSON.parse(cfg.heroCalibracionesJson);
+      } catch (e) {
+        console.warn("Error parseando heroCalibracionesJson:", e);
+      }
+    }
+
     heroCarouselState.images = imgs;
     heroCarouselState.currentIndex = 0;
-    var isMobileHero = (window.innerWidth <= 768) || (window.matchMedia && window.matchMedia("(max-width: 768px)").matches);
+    heroCarouselState.isMobile = isMobileHero;
+    heroCarouselState.calibraciones = calibraciones;
+
     var fitHero = isMobileHero && cfg.heroAjusteFitMobile ? cfg.heroAjusteFitMobile : (cfg.heroAjusteFit || 'cover');
     var zoomHero = isMobileHero && cfg.heroAjusteZoomMobile !== undefined && cfg.heroAjusteZoomMobile !== null ? cfg.heroAjusteZoomMobile : (cfg.heroAjusteZoom !== undefined ? cfg.heroAjusteZoom : 1.0);
     var posXHero = isMobileHero && cfg.heroAjustePosXMobile !== undefined && cfg.heroAjustePosXMobile !== null ? cfg.heroAjustePosXMobile : (cfg.heroAjustePosX !== undefined ? cfg.heroAjustePosX : 50);

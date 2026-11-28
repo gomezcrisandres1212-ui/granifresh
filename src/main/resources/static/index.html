@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700;800&family=Outfit:wght@400;600;700;800;900&display=swap">
-    <link rel="stylesheet" href="/css/granizados.css?v=22.0">
+    <link rel="stylesheet" href="/css/granizados.css?v=23.0">
     <!-- Leaflet Map CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
@@ -2333,7 +2333,7 @@
                                             style="background:rgba(255,255,255,0.04); border:1px dashed rgba(52,211,153,0.3); border-radius:14px; padding:16px; margin-bottom:18px;">
                                             <h4
                                                 style="font-size:0.9rem; color:#FFD13B; margin:0 0 8px 0; display:flex; align-items:center; gap:8px;">
-                                                <span>📸</span> Subir Nueva Foto a la Portada
+                                                <span>📸</span> Subir Nueva Foto a la Portada (<span id="lbl-hero-dispositivo-subida" style="color:#10B981;">Desktop</span>)
                                             </h4>
                                             <div style="display:flex; gap:10px; align-items:center;">
                                                 <input type="file" id="cfg-hero-add-file" accept="image/*"
@@ -2363,6 +2363,10 @@
                                                     <span id="badge-hero-dispositivo-calibrando"
                                                         style="background:rgba(16,185,129,0.18); border:1px solid rgba(16,185,129,0.4); color:#34D399; font-size:0.72rem; font-weight:800; padding:2px 8px; border-radius:99px;">
                                                         🖥️ Calibrando Hero Desktop
+                                                    </span>
+                                                    <span id="badge-hero-foto-activa"
+                                                        style="background:rgba(255,183,3,0.18); border:1px solid rgba(255,183,3,0.4); color:#FFB703; font-size:0.72rem; font-weight:800; padding:2px 8px; border-radius:99px;">
+                                                        Foto #1
                                                     </span>
                                                 </div>
                                                 <div style="display:flex; gap:6px;">
@@ -2454,14 +2458,23 @@
                                             </div>
                                         </div>
 
-                                        <!-- Lista de Fotos Agregadas -->
+                                        <!-- Lista de Fotos Agregadas con Pestañas Desktop vs Móvil -->
                                         <div>
-                                            <label
-                                                style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:0.85rem;">
-                                                <span>Fotos en Rotación (<span id="cfg-hero-count">0</span>):</span>
-                                                <small style="color:var(--mut);">Haz clic en una miniatura para verla en
-                                                    la previa</small>
-                                            </label>
+                                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+                                                <div style="display:inline-flex; background:rgba(0,0,0,0.4); border:1px solid rgba(52,211,153,0.3); border-radius:99px; padding:2px;">
+                                                    <button type="button" class="btn-device-switch active" id="tab-hero-galeria-desktop"
+                                                        onclick="cambiarDispositivoPreviewHero('desktop')"
+                                                        style="border:none; background:#10B981; color:#fff; border-radius:99px; padding:4px 10px; font-size:0.75rem; font-weight:800; cursor:pointer;">
+                                                        🖥️ Fotos Desktop (<span id="cfg-hero-count-desktop">0</span>)
+                                                    </button>
+                                                    <button type="button" class="btn-device-switch" id="tab-hero-galeria-mobile"
+                                                        onclick="cambiarDispositivoPreviewHero('mobile')"
+                                                        style="border:none; background:transparent; color:#A7F3D0; border-radius:99px; padding:4px 10px; font-size:0.75rem; font-weight:800; cursor:pointer;">
+                                                        📱 Fotos Móvil (<span id="cfg-hero-count-mobile">0</span>)
+                                                    </button>
+                                                </div>
+                                                <small style="color:var(--mut); font-size:0.72rem;">Haz clic en una foto para calibrarla individualmente</small>
+                                            </div>
                                             <div id="cfg-hero-images-grid"
                                                 style="display:grid; grid-template-columns:repeat(auto-fill, minmax(90px, 1fr)); gap:10px;">
                                                 <!-- Miniaturas dinámicas -->
@@ -2505,9 +2518,9 @@
 
                                         <!-- Tarjeta Idéntica a la Portada del Cliente -->
                                         <div id="hero-preview-container-wrap"
-                                            style="width:100%; max-width:340px; display:flex; justify-content:center; transition:max-width 0.3s ease;">
+                                            style="width:100%; max-width:380px; display:flex; justify-content:center; transition:all 0.3s ease;">
                                             <div class="hero-carousel-card" id="hero-admin-card-preview"
-                                                style="margin:0; width:100%; aspect-ratio:1/1; box-shadow:0 12px 30px rgba(0,0,0,0.6);">
+                                                style="margin:0; width:100%; aspect-ratio:1/1; box-shadow:0 12px 30px rgba(0,0,0,0.6); transition:all 0.3s ease;">
                                                 <img id="hero-admin-preview-img" src="/img/granifresh-logo.jpg"
                                                     alt="Vista Previa Portada"
                                                     style="width:100%; height:100%; object-fit:cover; display:block;" />
@@ -4114,8 +4127,8 @@
     </div>
 
     <!-- Scripts de la aplicación -->
-    <script src="/js/granizados.js?v=22.0"></script>
-    <script src="/js/admin.js?v=22.0"></script>
+    <script src="/js/granizados.js?v=23.0"></script>
+    <script src="/js/admin.js?v=23.0"></script>
 </body>
 
 </html>

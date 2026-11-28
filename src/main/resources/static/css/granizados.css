@@ -7937,12 +7937,21 @@ nav {
 
 @media (max-width: 768px) {
   .stage {
-    max-width: 320px !important;
+    width: 100% !important;
+    max-width: 390px !important;
+    padding: 0 10px !important;
   }
-  .hero-carousel-wrap,
+  .hero-carousel-wrap {
+    width: 100% !important;
+    max-width: 390px !important;
+  }
   .hero-carousel-card {
-    max-width: 320px !important;
-    max-height: 320px !important;
+    width: 100% !important;
+    max-width: 390px !important;
+    min-height: 360px !important;
+    max-height: 420px !important;
+    aspect-ratio: 1 / 1.05 !important;
+    border-radius: 26px !important;
   }
 }
 

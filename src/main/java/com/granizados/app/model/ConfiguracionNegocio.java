@@ -37,6 +37,8 @@ public class ConfiguracionNegocio {
     private String colorGranizado2Der;
     private String imagenHeroPrincipal;
     private List<String> imagenesHero = new ArrayList<>();
+    private List<String> imagenesHeroMobile = new ArrayList<>();
+    private String heroCalibracionesJson;
     private String heroAjusteFit = "cover";
     private Double heroAjusteZoom = 1.0;
     private Integer heroAjustePosX = 50;
@@ -208,5 +210,11 @@ public class ConfiguracionNegocio {
 
     public Integer getHeroAjustePosYMobile() { return heroAjustePosYMobile; }
     public void setHeroAjustePosYMobile(Integer heroAjustePosYMobile) { this.heroAjustePosYMobile = heroAjustePosYMobile; }
+
+    public List<String> getImagenesHeroMobile() { return imagenesHeroMobile; }
+    public void setImagenesHeroMobile(List<String> imagenesHeroMobile) { this.imagenesHeroMobile = imagenesHeroMobile; }
+
+    public String getHeroCalibracionesJson() { return heroCalibracionesJson; }
+    public void setHeroCalibracionesJson(String heroCalibracionesJson) { this.heroCalibracionesJson = heroCalibracionesJson; }
 }
 

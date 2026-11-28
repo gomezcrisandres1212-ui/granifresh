@@ -2712,6 +2712,21 @@ async function cargarConfiguracionAdmin() {
         AdminState.imagenesHero = Array.isArray(cfg.imagenesHero) && cfg.imagenesHero.length > 0
             ? cfg.imagenesHero
             : (cfg.imagenHeroPrincipal ? [cfg.imagenHeroPrincipal] : []);
+
+        AdminState.imagenesHeroMobile = Array.isArray(cfg.imagenesHeroMobile)
+            ? cfg.imagenesHeroMobile
+            : [];
+
+        // Calibraciones individuales por imagen (Desktop y Móvil)
+        AdminState.heroCalibraciones = {};
+        if (cfg.heroCalibracionesJson) {
+            try {
+                AdminState.heroCalibraciones = JSON.parse(cfg.heroCalibracionesJson);
+            } catch (errJson) {
+                console.warn('Error parseando heroCalibracionesJson:', errJson);
+            }
+        }
+
         AdminState.fotoHeroActivaIdx = 0;
 
         AdminState.heroAjusteDesktop = {
@@ -2855,130 +2870,146 @@ window.copiarEncuadreProducto = function(direccion) {
     }
 };
 
+function getListaHeroActual() {
+    if (AdminState.dispositivoCalibracionHero === 'mobile') {
+        return AdminState.imagenesHeroMobile || [];
+    }
+    return AdminState.imagenesHero || [];
+}
+
+function getFotoHeroActivaSrc() {
+    const list = getListaHeroActual();
+    const idx = AdminState.fotoHeroActivaIdx || 0;
+    if (list[idx]) return list[idx];
+    if (list[0]) return list[0];
+    if (AdminState.dispositivoCalibracionHero === 'mobile') {
+        const deskList = AdminState.imagenesHero || [];
+        return deskList[idx] || deskList[0] || '/img/granifresh-logo.jpg';
+    }
+    return '/img/granifresh-logo.jpg';
+}
+
+function getCalibracionHeroImagen(src, dev) {
+    if (!src) return { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 };
+    if (!AdminState.heroCalibraciones) AdminState.heroCalibraciones = {};
+    if (AdminState.heroCalibraciones[src] && AdminState.heroCalibraciones[src][dev]) {
+        return AdminState.heroCalibraciones[src][dev];
+    }
+    const globalDefault = dev === 'mobile' ? (AdminState.heroAjusteMobile || {}) : (AdminState.heroAjusteDesktop || {});
+    return {
+        fit: globalDefault.fit || 'cover',
+        zoom: globalDefault.zoom !== undefined ? globalDefault.zoom : 1.0,
+        posX: globalDefault.posX !== undefined ? globalDefault.posX : 50,
+        posY: globalDefault.posY !== undefined ? globalDefault.posY : 50
+    };
+}
+
 window.cambiarDispositivoPreviewHero = function(modo) {
     if (!modo) modo = 'desktop';
-    const prevModo = AdminState.dispositivoCalibracionHero || 'desktop';
-
-    const sFit = document.getElementById('slider-hero-fit');
-    const sZoom = document.getElementById('slider-hero-zoom');
-    const sPosX = document.getElementById('slider-hero-posx');
-    const sPosY = document.getElementById('slider-hero-posy');
-
-    if (!AdminState.heroAjusteDesktop) AdminState.heroAjusteDesktop = { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 };
-    if (!AdminState.heroAjusteMobile) AdminState.heroAjusteMobile = { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 };
-
-    if (sFit && sZoom && sPosX && sPosY) {
-        if (prevModo === 'mobile') {
-            AdminState.heroAjusteMobile = {
-                fit: sFit.value || 'cover',
-                zoom: parseFloat(sZoom.value || '1.0'),
-                posX: parseInt(sPosX.value || '50', 10),
-                posY: parseInt(sPosY.value || '50', 10)
-            };
-        } else {
-            AdminState.heroAjusteDesktop = {
-                fit: sFit.value || 'cover',
-                zoom: parseFloat(sZoom.value || '1.0'),
-                posX: parseInt(sPosX.value || '50', 10),
-                posY: parseInt(sPosY.value || '50', 10)
-            };
-        }
-    }
-
     AdminState.dispositivoCalibracionHero = modo;
-
-    const targetAj = modo === 'mobile' ? AdminState.heroAjusteMobile : AdminState.heroAjusteDesktop;
-    if (sFit) sFit.value = targetAj.fit || 'cover';
-    if (sZoom) sZoom.value = targetAj.zoom !== undefined ? targetAj.zoom : 1.0;
-    if (sPosX) sPosX.value = targetAj.posX !== undefined ? targetAj.posX : 50;
-    if (sPosY) sPosY.value = targetAj.posY !== undefined ? targetAj.posY : 50;
 
     const btnDesk = document.getElementById('btn-device-hero-desktop');
     const btnMob = document.getElementById('btn-device-hero-mobile');
+    const tabDesk = document.getElementById('tab-hero-galeria-desktop');
+    const tabMob = document.getElementById('tab-hero-galeria-mobile');
     const badgeHero = document.getElementById('badge-hero-dispositivo-calibrando');
+    const lblSubida = document.getElementById('lbl-hero-dispositivo-subida');
     const wrap = document.getElementById('hero-preview-container-wrap');
+    const card = document.getElementById('hero-admin-card-preview');
 
     if (modo === 'mobile') {
         if (btnMob) { btnMob.style.background = '#10B981'; btnMob.style.color = '#fff'; }
         if (btnDesk) { btnDesk.style.background = 'transparent'; btnDesk.style.color = '#A7F3D0'; }
+        if (tabMob) { tabMob.style.background = '#10B981'; tabMob.style.color = '#fff'; }
+        if (tabDesk) { tabDesk.style.background = 'transparent'; tabDesk.style.color = '#A7F3D0'; }
         if (badgeHero) {
             badgeHero.innerHTML = '📱 Calibrando Hero Móvil';
             badgeHero.style.color = '#38BDF8';
             badgeHero.style.borderColor = 'rgba(56,189,248,0.4)';
             badgeHero.style.background = 'rgba(56,189,248,0.15)';
         }
-        if (wrap) wrap.style.maxWidth = '270px';
+        if (lblSubida) {
+            lblSubida.textContent = 'Móvil (Celular)';
+            lblSubida.style.color = '#38BDF8';
+        }
+        if (wrap) wrap.style.maxWidth = '340px';
+        if (card) {
+            card.style.aspectRatio = '1 / 1.05';
+            card.style.minHeight = '350px';
+        }
     } else {
         if (btnDesk) { btnDesk.style.background = '#10B981'; btnDesk.style.color = '#fff'; }
         if (btnMob) { btnMob.style.background = 'transparent'; btnMob.style.color = '#A7F3D0'; }
+        if (tabDesk) { tabDesk.style.background = '#10B981'; tabDesk.style.color = '#fff'; }
+        if (tabMob) { tabMob.style.background = 'transparent'; tabMob.style.color = '#A7F3D0'; }
         if (badgeHero) {
             badgeHero.innerHTML = '🖥️ Calibrando Hero Desktop';
             badgeHero.style.color = '#34D399';
             badgeHero.style.borderColor = 'rgba(16,185,129,0.4)';
             badgeHero.style.background = 'rgba(16,185,129,0.18)';
         }
-        if (wrap) wrap.style.maxWidth = '340px';
+        if (lblSubida) {
+            lblSubida.textContent = 'Desktop (PC)';
+            lblSubida.style.color = '#10B981';
+        }
+        if (wrap) wrap.style.maxWidth = '390px';
+        if (card) {
+            card.style.aspectRatio = '1 / 1';
+            card.style.minHeight = 'auto';
+        }
     }
 
-    actualizarPreviewHeroAdmin();
+    const list = getListaHeroActual();
+    if (AdminState.fotoHeroActivaIdx >= list.length) {
+        AdminState.fotoHeroActivaIdx = Math.max(0, list.length - 1);
+    }
+
+    renderizarImagenesHeroAdmin();
+
+    const currentSrc = getFotoHeroActivaSrc();
+    const cal = getCalibracionHeroImagen(currentSrc, modo);
+    const sFit = document.getElementById('slider-hero-fit');
+    const sZoom = document.getElementById('slider-hero-zoom');
+    const sPosX = document.getElementById('slider-hero-posx');
+    const sPosY = document.getElementById('slider-hero-posy');
+
+    if (sFit) sFit.value = cal.fit || 'cover';
+    if (sZoom) sZoom.value = cal.zoom !== undefined ? cal.zoom : 1.0;
+    if (sPosX) sPosX.value = cal.posX !== undefined ? cal.posX : 50;
+    if (sPosY) sPosY.value = cal.posY !== undefined ? cal.posY : 50;
+
+    actualizarPreviewHeroAdmin(false);
 };
 
 window.copiarEncuadreHero = function(direccion) {
+    const src = getFotoHeroActivaSrc();
+    if (!src) return;
+    if (!AdminState.heroCalibraciones) AdminState.heroCalibraciones = {};
+    if (!AdminState.heroCalibraciones[src]) AdminState.heroCalibraciones[src] = {};
+
     if (direccion === 'desktop-to-mobile') {
-        if (AdminState.dispositivoCalibracionHero === 'desktop') {
-            const sFit = document.getElementById('slider-hero-fit');
-            const sZoom = document.getElementById('slider-hero-zoom');
-            const sPosX = document.getElementById('slider-hero-posx');
-            const sPosY = document.getElementById('slider-hero-posy');
-            AdminState.heroAjusteDesktop = {
-                fit: sFit?.value || 'cover',
-                zoom: parseFloat(sZoom?.value || '1.0'),
-                posX: parseInt(sPosX?.value || '50', 10),
-                posY: parseInt(sPosY?.value || '50', 10)
-            };
-        }
-        AdminState.heroAjusteMobile = { ...AdminState.heroAjusteDesktop };
-        if (window.showToast) window.showToast('Encuadre Hero Desktop copiado a Móvil ✅', 'success');
+        const calDesk = getCalibracionHeroImagen(src, 'desktop');
+        AdminState.heroCalibraciones[src]['mobile'] = { ...calDesk };
+        if (window.showToast) window.showToast('Encuadre de esta foto copiado a Móvil ✅', 'success');
         if (AdminState.dispositivoCalibracionHero === 'mobile') {
             cambiarDispositivoPreviewHero('mobile');
         }
     } else if (direccion === 'mobile-to-desktop') {
-        if (AdminState.dispositivoCalibracionHero === 'mobile') {
-            const sFit = document.getElementById('slider-hero-fit');
-            const sZoom = document.getElementById('slider-hero-zoom');
-            const sPosX = document.getElementById('slider-hero-posx');
-            const sPosY = document.getElementById('slider-hero-posy');
-            AdminState.heroAjusteMobile = {
-                fit: sFit?.value || 'cover',
-                zoom: parseFloat(sZoom?.value || '1.0'),
-                posX: parseInt(sPosX?.value || '50', 10),
-                posY: parseInt(sPosY?.value || '50', 10)
-            };
-        }
-        AdminState.heroAjusteDesktop = { ...AdminState.heroAjusteMobile };
-        if (window.showToast) window.showToast('Encuadre Hero Móvil copiado a Desktop ✅', 'success');
+        const calMob = getCalibracionHeroImagen(src, 'mobile');
+        AdminState.heroCalibraciones[src]['desktop'] = { ...calMob };
+        if (window.showToast) window.showToast('Encuadre de esta foto copiado a Desktop ✅', 'success');
         if (AdminState.dispositivoCalibracionHero === 'desktop') {
             cambiarDispositivoPreviewHero('desktop');
         }
     }
 };
 
-// Calibración y actualización en tiempo real de la Vista Previa Hero en el Admin
-window.actualizarPreviewHeroAdmin = function() {
+window.actualizarPreviewHeroAdmin = function(guardarEnCalibracion = true) {
     const dev = AdminState.dispositivoCalibracionHero || 'desktop';
     const fit = document.getElementById('slider-hero-fit')?.value || 'cover';
     const zoom = parseFloat(document.getElementById('slider-hero-zoom')?.value || '1.0');
     const posX = parseInt(document.getElementById('slider-hero-posx')?.value || '50', 10);
     const posY = parseInt(document.getElementById('slider-hero-posy')?.value || '50', 10);
-
-    if (!AdminState.heroAjusteDesktop) AdminState.heroAjusteDesktop = { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 };
-    if (!AdminState.heroAjusteMobile) AdminState.heroAjusteMobile = { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 };
-
-    if (dev === 'mobile') {
-        AdminState.heroAjusteMobile = { fit: fit, zoom: zoom, posX: posX, posY: posY };
-    } else {
-        AdminState.heroAjusteDesktop = { fit: fit, zoom: zoom, posX: posX, posY: posY };
-    }
 
     const lblZoom = document.getElementById('val-hero-zoom');
     if (lblZoom) lblZoom.textContent = zoom.toFixed(2) + 'x';
@@ -2987,12 +3018,15 @@ window.actualizarPreviewHeroAdmin = function() {
     const lblPosY = document.getElementById('val-hero-posy');
     if (lblPosY) lblPosY.textContent = posY + '%';
 
+    const currentSrc = getFotoHeroActivaSrc();
+    if (guardarEnCalibracion && currentSrc) {
+        if (!AdminState.heroCalibraciones) AdminState.heroCalibraciones = {};
+        if (!AdminState.heroCalibraciones[currentSrc]) AdminState.heroCalibraciones[currentSrc] = {};
+        AdminState.heroCalibraciones[currentSrc][dev] = { fit: fit, zoom: zoom, posX: posX, posY: posY };
+    }
+
     const prevImg = document.getElementById('hero-admin-preview-img');
     if (!prevImg) return;
-
-    const list = AdminState.imagenesHero || [];
-    const activeIdx = AdminState.fotoHeroActivaIdx || 0;
-    const currentSrc = list[activeIdx] || list[0] || '/img/granifresh-logo.jpg';
 
     prevImg.src = currentSrc;
     prevImg.style.objectFit = fit;
@@ -3022,32 +3056,65 @@ window.setEncuadreHeroPreset = function(preset) {
         if (sPosX) sPosX.value = '50';
         if (sPosY) sPosY.value = '50';
     }
-    actualizarPreviewHeroAdmin();
+    actualizarPreviewHeroAdmin(true);
 };
 
 window.seleccionarFotoHeroActiva = function(idx) {
     AdminState.fotoHeroActivaIdx = idx;
+    const badgeActiva = document.getElementById('badge-hero-foto-activa');
+    if (badgeActiva) badgeActiva.textContent = `Foto #${idx + 1}`;
+
     renderizarImagenesHeroAdmin();
-    actualizarPreviewHeroAdmin();
+
+    const dev = AdminState.dispositivoCalibracionHero || 'desktop';
+    const currentSrc = getFotoHeroActivaSrc();
+    const cal = getCalibracionHeroImagen(currentSrc, dev);
+
+    const sFit = document.getElementById('slider-hero-fit');
+    const sZoom = document.getElementById('slider-hero-zoom');
+    const sPosX = document.getElementById('slider-hero-posx');
+    const sPosY = document.getElementById('slider-hero-posy');
+
+    if (sFit) sFit.value = cal.fit || 'cover';
+    if (sZoom) sZoom.value = cal.zoom !== undefined ? cal.zoom : 1.0;
+    if (sPosX) sPosX.value = cal.posX !== undefined ? cal.posX : 50;
+    if (sPosY) sPosY.value = cal.posY !== undefined ? cal.posY : 50;
+
+    actualizarPreviewHeroAdmin(false);
 };
 
 // Renderizado de las miniaturas de imágenes en el panel admin
 function renderizarImagenesHeroAdmin() {
     const grid = document.getElementById('cfg-hero-images-grid');
-    const countEl = document.getElementById('cfg-hero-count');
+    const countDeskEl = document.getElementById('cfg-hero-count-desktop');
+    const countMobEl = document.getElementById('cfg-hero-count-mobile');
+    const countLegacyEl = document.getElementById('cfg-hero-count');
     if (!grid) return;
 
-    const list = AdminState.imagenesHero || [];
+    const listDesk = AdminState.imagenesHero || [];
+    const listMob = AdminState.imagenesHeroMobile || [];
+    if (countDeskEl) countDeskEl.textContent = String(listDesk.length);
+    if (countMobEl) countMobEl.textContent = String(listMob.length);
+    if (countLegacyEl) countLegacyEl.textContent = String(listDesk.length);
+
+    const isMob = AdminState.dispositivoCalibracionHero === 'mobile';
+    const list = isMob ? listMob : listDesk;
     const activeIdx = AdminState.fotoHeroActivaIdx || 0;
-    if (countEl) countEl.textContent = String(list.length);
+
+    const badgeActiva = document.getElementById('badge-hero-foto-activa');
+    if (badgeActiva) badgeActiva.textContent = `Foto #${activeIdx + 1}`;
 
     if (list.length === 0) {
-        grid.innerHTML = '<div style="grid-column:1/-1; padding:18px; text-align:center; color:var(--mut); font-size:0.84rem; background:rgba(0,0,0,0.25); border-radius:10px;">No hay imágenes agregadas aún. Se mostrará el logo oficial de Granifresh.</div>';
+        if (isMob) {
+            grid.innerHTML = '<div style="grid-column:1/-1; padding:18px; text-align:center; color:var(--mut); font-size:0.84rem; background:rgba(0,0,0,0.25); border-radius:10px;">No has subido fotos dedicadas para móvil. En celulares se mostrarán las fotos de Desktop automáticamente hasta que añadas fotos aquí.</div>';
+        } else {
+            grid.innerHTML = '<div style="grid-column:1/-1; padding:18px; text-align:center; color:var(--mut); font-size:0.84rem; background:rgba(0,0,0,0.25); border-radius:10px;">No hay imágenes agregadas en Desktop. Se mostrará el logo oficial de Granifresh.</div>';
+        }
         return;
     }
 
     grid.innerHTML = list.map((src, idx) => `
-        <div onclick="seleccionarFotoHeroActiva(${idx})" style="position:relative; width:100%; aspect-ratio:1/1; border-radius:10px; overflow:hidden; border:2px solid ${idx === activeIdx ? '#10B981' : 'rgba(255,255,255,0.2)'}; background:#000; cursor:pointer; box-shadow:${idx === activeIdx ? '0 0 10px rgba(16,185,129,0.5)' : 'none'};">
+        <div onclick="seleccionarFotoHeroActiva(${idx})" style="position:relative; width:100%; aspect-ratio:1/1; border-radius:10px; overflow:hidden; border:2.5px solid ${idx === activeIdx ? '#10B981' : 'rgba(255,255,255,0.2)'}; background:#000; cursor:pointer; box-shadow:${idx === activeIdx ? '0 0 12px rgba(16,185,129,0.7)' : 'none'};">
             <img src="${src}" alt="Foto Hero ${idx + 1}" style="width:100%; height:100%; object-fit:cover; display:block;" />
             <div style="position:absolute; top:4px; left:4px; background:${idx === activeIdx ? '#10B981' : 'rgba(0,0,0,0.7)'}; color:#fff; font-size:10px; font-weight:800; padding:2px 6px; border-radius:4px;">#${idx + 1}</div>
             <button type="button" onclick="event.stopPropagation(); eliminarImagenHeroAdmin(${idx})" style="position:absolute; top:4px; right:4px; background:rgba(239,68,68,0.9); border:none; color:#fff; width:22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:11px;" title="Eliminar foto">✕</button>
@@ -3061,27 +3128,51 @@ window.agregarImagenHeroAdmin = async function() {
     
     if (fileInput && fileInput.files && fileInput.files[0]) {
         const file = fileInput.files[0];
-        if (window.showToast) window.showToast('☁️ Subiendo foto hero a Cloudinary...', 'info');
+        const isMob = AdminState.dispositivoCalibracionHero === 'mobile';
+        const labelTipo = isMob ? 'móvil' : 'desktop';
+        if (window.showToast) window.showToast(`☁️ Subiendo foto hero ${labelTipo} a Cloudinary...`, 'info');
         try {
             const url = await window.subirArchivoACloudinary(file, 'hero');
-            if (!AdminState.imagenesHero) AdminState.imagenesHero = [];
-            AdminState.imagenesHero.push(url);
-            AdminState.fotoHeroActivaIdx = AdminState.imagenesHero.length - 1;
+            if (isMob) {
+                if (!AdminState.imagenesHeroMobile) AdminState.imagenesHeroMobile = [];
+                AdminState.imagenesHeroMobile.push(url);
+                AdminState.fotoHeroActivaIdx = AdminState.imagenesHeroMobile.length - 1;
+            } else {
+                if (!AdminState.imagenesHero) AdminState.imagenesHero = [];
+                AdminState.imagenesHero.push(url);
+                AdminState.fotoHeroActivaIdx = AdminState.imagenesHero.length - 1;
+            }
+            if (!AdminState.heroCalibraciones) AdminState.heroCalibraciones = {};
+            AdminState.heroCalibraciones[url] = {
+                desktop: { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 },
+                mobile: { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 }
+            };
             fileInput.value = '';
             renderizarImagenesHeroAdmin();
-            actualizarPreviewHeroAdmin();
-            if (window.showToast) window.showToast('✅ ¡Foto hero subida a Cloudinary con éxito! Recuerda guardar los cambios.', 'success');
+            actualizarPreviewHeroAdmin(false);
+            if (window.showToast) window.showToast(`✅ ¡Foto hero para ${labelTipo} subida con éxito!`, 'success');
         } catch (err) {
             console.warn('Fallo subida Cloudinary, usando vista local:', err);
-            if (window.showToast) window.showToast(err.message, 'warning');
             const reader = new FileReader();
             reader.onload = function(evt) {
-                if (!AdminState.imagenesHero) AdminState.imagenesHero = [];
-                AdminState.imagenesHero.push(evt.target.result);
-                AdminState.fotoHeroActivaIdx = AdminState.imagenesHero.length - 1;
+                const url = evt.target.result;
+                if (isMob) {
+                    if (!AdminState.imagenesHeroMobile) AdminState.imagenesHeroMobile = [];
+                    AdminState.imagenesHeroMobile.push(url);
+                    AdminState.fotoHeroActivaIdx = AdminState.imagenesHeroMobile.length - 1;
+                } else {
+                    if (!AdminState.imagenesHero) AdminState.imagenesHero = [];
+                    AdminState.imagenesHero.push(url);
+                    AdminState.fotoHeroActivaIdx = AdminState.imagenesHero.length - 1;
+                }
+                if (!AdminState.heroCalibraciones) AdminState.heroCalibraciones = {};
+                AdminState.heroCalibraciones[url] = {
+                    desktop: { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 },
+                    mobile: { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 }
+                };
                 fileInput.value = '';
                 renderizarImagenesHeroAdmin();
-                actualizarPreviewHeroAdmin();
+                actualizarPreviewHeroAdmin(false);
             };
             reader.readAsDataURL(file);
         }
@@ -3092,13 +3183,15 @@ window.agregarImagenHeroAdmin = async function() {
 
 // Eliminar imagen de la rotación
 window.eliminarImagenHeroAdmin = function(idx) {
-    if (!AdminState.imagenesHero) return;
-    AdminState.imagenesHero.splice(idx, 1);
-    if (AdminState.fotoHeroActivaIdx >= AdminState.imagenesHero.length) {
-        AdminState.fotoHeroActivaIdx = Math.max(0, AdminState.imagenesHero.length - 1);
+    const isMob = AdminState.dispositivoCalibracionHero === 'mobile';
+    const list = isMob ? AdminState.imagenesHeroMobile : AdminState.imagenesHero;
+    if (!list) return;
+    list.splice(idx, 1);
+    if (AdminState.fotoHeroActivaIdx >= list.length) {
+        AdminState.fotoHeroActivaIdx = Math.max(0, list.length - 1);
     }
     renderizarImagenesHeroAdmin();
-    actualizarPreviewHeroAdmin();
+    actualizarPreviewHeroAdmin(false);
 };
 
 async function guardarConfiguracionAdmin(e) {
@@ -3138,6 +3231,8 @@ async function guardarConfiguracionAdmin(e) {
         longitud: parseFloat(document.getElementById('cfg-lng').value) || -75.5255,
         historiaNosotros: document.getElementById('cfg-historia').value.trim(),
         imagenesHero: AdminState.imagenesHero || [],
+        imagenesHeroMobile: AdminState.imagenesHeroMobile || [],
+        heroCalibracionesJson: JSON.stringify(AdminState.heroCalibraciones || {}),
         imagenHeroPrincipal: (AdminState.imagenesHero && AdminState.imagenesHero.length > 0) ? AdminState.imagenesHero[0] : '',
         heroAjusteFit: AdminState.heroAjusteDesktop.fit || sHeroFit,
         heroAjusteZoom: AdminState.heroAjusteDesktop.zoom !== undefined ? AdminState.heroAjusteDesktop.zoom : sHeroZoom,

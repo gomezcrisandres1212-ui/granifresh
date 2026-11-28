@@ -56,6 +56,8 @@ public class AdminConfigController {
         if (datos.getColorGranizado2Der() != null) config.setColorGranizado2Der(datos.getColorGranizado2Der());
         if (datos.getImagenHeroPrincipal() != null) config.setImagenHeroPrincipal(datos.getImagenHeroPrincipal());
         if (datos.getImagenesHero() != null) config.setImagenesHero(datos.getImagenesHero());
+        if (datos.getImagenesHeroMobile() != null) config.setImagenesHeroMobile(datos.getImagenesHeroMobile());
+        if (datos.getHeroCalibracionesJson() != null) config.setHeroCalibracionesJson(datos.getHeroCalibracionesJson());
         if (datos.getHeroAjusteFit() != null) config.setHeroAjusteFit(datos.getHeroAjusteFit());
         if (datos.getHeroAjusteZoom() != null) config.setHeroAjusteZoom(datos.getHeroAjusteZoom());
         if (datos.getHeroAjustePosX() != null) config.setHeroAjustePosX(datos.getHeroAjustePosX());
