@@ -186,13 +186,42 @@ function initAdminEvents() {
         });
     }
 
-    // 5. Navegación entre pestañas de la Barra Superior Horizontal
-    document.querySelectorAll('.admin-nav-item button, .admin-nav-pill[data-tab]').forEach(btn => {
+    // 4b. Apertura y Cierre del Menú Lateral (Drawer Hamburguesa)
+    const btnAdminHamburger = document.getElementById('btn-admin-hamburger');
+    if (btnAdminHamburger) {
+        btnAdminHamburger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            abrirAdminDrawer();
+        });
+    }
+
+    const btnCloseAdminDrawer = document.getElementById('btn-close-admin-drawer');
+    if (btnCloseAdminDrawer) {
+        btnCloseAdminDrawer.addEventListener('click', () => {
+            cerrarAdminDrawer();
+        });
+    }
+
+    const adminDrawerBackdrop = document.getElementById('admin-nav-drawer-backdrop');
+    if (adminDrawerBackdrop) {
+        adminDrawerBackdrop.addEventListener('click', () => {
+            cerrarAdminDrawer();
+        });
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            cerrarAdminDrawer();
+        }
+    });
+
+    // 5. Navegación entre pestañas de la Barra Superior / Drawer
+    document.querySelectorAll('.admin-nav-item button, .admin-nav-pill[data-tab], .admin-drawer-item[data-tab]').forEach(btn => {
         btn.addEventListener('click', (e) => {
             const btnTarget = e.currentTarget;
             const tab = btnTarget.getAttribute('data-tab');
             if (tab) {
-                document.querySelectorAll('.admin-nav-pill[data-tab], .admin-nav-item button').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.admin-nav-pill[data-tab], .admin-drawer-item[data-tab], .admin-nav-item button').forEach(b => b.classList.remove('active'));
                 btnTarget.classList.add('active');
                 cambiarPestanaAdmin(tab);
             }
@@ -487,6 +516,32 @@ async function actualizarDatosAdminSilencioso() {
     }
 }
 
+function abrirAdminDrawer() {
+    const drawer = document.getElementById('admin-nav-drawer');
+    const backdrop = document.getElementById('admin-nav-drawer-backdrop');
+    if (drawer) {
+        drawer.classList.add('active');
+        drawer.setAttribute('aria-hidden', 'false');
+    }
+    if (backdrop) {
+        backdrop.classList.add('active');
+        backdrop.setAttribute('aria-hidden', 'false');
+    }
+}
+
+function cerrarAdminDrawer() {
+    const drawer = document.getElementById('admin-nav-drawer');
+    const backdrop = document.getElementById('admin-nav-drawer-backdrop');
+    if (drawer) {
+        drawer.classList.remove('active');
+        drawer.setAttribute('aria-hidden', 'true');
+    }
+    if (backdrop) {
+        backdrop.classList.remove('active');
+        backdrop.setAttribute('aria-hidden', 'true');
+    }
+}
+
 function cambiarPestanaAdmin(tabName) {
     AdminState.pestañaActiva = tabName;
     document.querySelectorAll('.admin-tab-pane').forEach(p => p.style.display = 'none');
@@ -494,9 +549,31 @@ function cambiarPestanaAdmin(tabName) {
     const pane = document.getElementById(`tab-content-${tabName}`);
     if (pane) pane.style.display = 'block';
 
-    document.querySelectorAll('.admin-nav-item button, .admin-nav-pill[data-tab]').forEach(b => {
+    document.querySelectorAll('.admin-nav-item button, .admin-nav-pill[data-tab], .admin-drawer-item[data-tab]').forEach(b => {
         b.classList.toggle('active', b.getAttribute('data-tab') === tabName);
     });
+
+    // Actualizar indicador visual de la sección activa en el Header Maestro
+    const tabMeta = {
+        dashboard: { icon: '📊', title: 'Dashboard General' },
+        pos: { icon: '🏪', title: 'Venta Local (POS)' },
+        pedidos: { icon: '🛵', title: 'Pedidos en Vivo' },
+        catalogo: { icon: '🥤', title: 'Productos & Inventario' },
+        servicios: { icon: '🎪', title: 'Servicios & Eventos' },
+        historial: { icon: '📜', title: 'Historial de Ventas' },
+        config: { icon: '⚙️', title: 'Configuración Negocio' },
+        admins: { icon: '👥', title: 'Administradores' },
+        clientes: { icon: '🌟', title: 'Clientes & Puntos' },
+        juegos: { icon: '🎮', title: 'Ruleta & Raspa' }
+    };
+    const meta = tabMeta[tabName] || { icon: '📋', title: tabName };
+    const pillIcon = document.getElementById('admin-active-tab-icon');
+    const pillTitle = document.getElementById('admin-active-tab-title');
+    if (pillIcon) pillIcon.textContent = meta.icon;
+    if (pillTitle) pillTitle.textContent = meta.title;
+
+    // Cerrar automáticamente el menú drawer para enfocar el contenido
+    cerrarAdminDrawer();
 
     if (tabName === 'dashboard') cargarDashboard();
     else if (tabName === 'pos') cargarPosAdmin();
@@ -894,6 +971,13 @@ function actualizarBadgesNavegacion() {
             badgePedidos.style.color = 'var(--mut)';
             badgePedidos.style.boxShadow = 'none';
         }
+    }
+
+    // Badge en botón de acceso rápido del Header
+    const badgeHeaderPedidos = document.getElementById('badge-header-pedidos-activos');
+    if (badgeHeaderPedidos) {
+        badgeHeaderPedidos.textContent = pedidosActivos;
+        badgeHeaderPedidos.style.display = pedidosActivos > 0 ? 'inline-flex' : 'none';
     }
 
     // 3. Contador de Productos & Inventario
@@ -5794,6 +5878,8 @@ window.cambiarEstadoPedido = cambiarEstadoPedido;
 window.renderizarPedidosCocinaYRuta = renderizarPedidosCocinaYRuta;
 window.renderizarHistorialAdmin = renderizarHistorialAdmin;
 window.eliminarPedidoAdmin = eliminarPedidoAdmin;
+window.abrirAdminDrawer = abrirAdminDrawer;
+window.cerrarAdminDrawer = cerrarAdminDrawer;
 window.cambiarPestanaAdmin = cambiarPestanaAdmin;
 window.cargarDashboard = cargarDashboard;
 window.cargarPedidosAdmin = cargarPedidosAdmin;

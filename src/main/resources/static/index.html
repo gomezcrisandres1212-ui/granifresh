@@ -1157,107 +1157,211 @@
         <div class="admin-layout-wrapper">
             <!-- HEADER SUPERIOR HORIZONTAL: LOGO, SALUDO & ACCIONES MAESTRAS -->
             <header class="admin-top-master-header">
-                <div class="admin-brand-horizontal">
-                    <div class="admin-brand-icon">🥭</div>
-                    <div class="admin-brand-info">
-                        <h2 class="admin-brand-title">GRANIFRESH</h2>
-                        <span class="admin-brand-badge">CONTROL MAESTRO 100% FRUTA</span>
+                <div class="admin-header-left-col">
+                    <button type="button" class="nav-hamburger-btn admin-hamburger-btn" id="btn-admin-hamburger"
+                        aria-label="Abrir Menú de Navegación del Panel" title="Menú del Panel">
+                        <span class="hamburger-icon-bars" aria-hidden="true">
+                            <span class="hamburger-line"></span>
+                            <span class="hamburger-line"></span>
+                            <span class="hamburger-line"></span>
+                        </span>
+                        <span class="hamburger-label">MENÚ</span>
+                    </button>
+
+                    <div class="admin-brand-horizontal">
+                        <div class="admin-brand-icon">🥭</div>
+                        <div class="admin-brand-info">
+                            <h2 class="admin-brand-title">GRANIFRESH</h2>
+                            <span class="admin-brand-badge">PANEL ADMINISTRATIVO</span>
+                        </div>
                     </div>
                 </div>
 
                 <div class="admin-header-center-info">
-                    <h3 class="admin-greeting" id="admin-greeting-text">¡Hola, Administrador! 🥤</h3>
-                    <p class="admin-date-label" id="admin-current-date">Cargando fecha...</p>
+                    <div class="admin-active-section-pill" id="admin-active-section-pill" title="Módulo actualmente activo">
+                        <span class="admin-active-tab-icon" id="admin-active-tab-icon">📊</span>
+                        <span class="admin-active-tab-title" id="admin-active-tab-title">Dashboard General</span>
+                    </div>
                 </div>
 
                 <div class="admin-top-actions-right">
+                    <button type="button" class="btn-admin-quick-action btn-quick-pos" onclick="cambiarPestanaAdmin('pos')" title="Venta Rápida en Punto de Venta (POS)">
+                        <span>🏪</span> <span class="quick-btn-text">POS</span>
+                    </button>
+                    <button type="button" class="btn-admin-quick-action btn-quick-pedidos" onclick="cambiarPestanaAdmin('pedidos')" title="Ver Pedidos en Vivo">
+                        <span>🛵</span> <span class="quick-btn-text">Pedidos</span>
+                        <span class="nav-badge badge-header-orders" id="badge-header-pedidos-activos" style="display:none;">0</span>
+                    </button>
+                    <button id="btn-refresh-admin" class="btn-admin-action" title="Actualizar datos en tiempo real">
+                        <span id="admin-refresh-icon">🔄</span> <span class="admin-action-btn-text">Refrescar</span>
+                    </button>
                     <div class="admin-user-pill">
                         <span class="admin-user-avatar">❄️</span>
                         <span class="admin-user-name" id="admin-display-username">Admin Principal</span>
                         <i class="status-dot-pulse"></i>
                     </div>
-                    <button id="btn-refresh-admin" class="btn-admin-action" title="Actualizar datos en tiempo real">
-                        <span id="admin-refresh-icon">🔄</span> Refrescar
-                    </button>
                 </div>
             </header>
 
-            <!-- BARRA HORIZONTAL DE APARTADOS / PESTAÑAS (ESTILO ISIVI) -->
-            <nav class="admin-horizontal-nav-bar">
-                <div class="admin-pills-scroll-track">
-                    <!-- Pestañas de Navegación -->
-                    <button type="button" class="admin-nav-pill active" data-tab="dashboard" id="adm-nav-dashboard">
-                        <span class="pill-icon">📊</span>
-                        <span class="pill-text">Dashboard</span>
-                        <span class="nav-badge" id="badge-nav-dashboard">0</span>
-                    </button>
+            <!-- DRAWER OFFCANVAS DE NAVEGACIÓN MODERNA DEL PANEL ADMIN -->
+            <div class="admin-nav-drawer-backdrop" id="admin-nav-drawer-backdrop" aria-hidden="true"></div>
+            <aside class="admin-nav-drawer" id="admin-nav-drawer" aria-label="Menú del Panel Administrativo" aria-hidden="true">
+                <div class="admin-drawer-header">
+                    <div class="admin-drawer-brand">
+                        <div class="admin-drawer-icon">🥭</div>
+                        <div class="admin-drawer-brand-text">
+                            <span class="admin-drawer-title">GRANIFRESH</span>
+                            <span class="admin-drawer-badge">GESTIÓN INTEGRAL</span>
+                        </div>
+                    </div>
+                    <button type="button" class="admin-drawer-close" id="btn-close-admin-drawer" aria-label="Cerrar Menú">✕</button>
+                </div>
 
-                    <button type="button" class="admin-nav-pill btn-pill-pos" data-tab="pos" id="adm-nav-pos" style="border: 1px solid rgba(34, 197, 94, 0.45); background: rgba(34, 197, 94, 0.12);">
-                        <span class="pill-icon">🏪</span>
-                        <span class="pill-text" style="color: #4ade80; font-weight: 700;">Venta Local (POS)</span>
-                    </button>
+                <div class="admin-drawer-body">
+                    <!-- GRUPO 1: OPERACIÓN & VENTAS -->
+                    <div class="admin-drawer-group">
+                        <div class="admin-drawer-group-title">💼 OPERACIÓN & VENTAS</div>
 
-                    <button type="button" class="admin-nav-pill" data-tab="pedidos" id="adm-nav-pedidos">
-                        <span class="pill-icon">🛵</span>
-                        <span class="pill-text">Pedidos</span>
-                        <span class="nav-badge" id="badge-nav-pedidos-activos">0</span>
-                    </button>
+                        <button type="button" class="admin-drawer-item admin-nav-pill active" data-tab="dashboard" id="adm-nav-dashboard">
+                            <div class="admin-drawer-item-left">
+                                <span class="admin-drawer-icon">📊</span>
+                                <div class="admin-drawer-info">
+                                    <span class="admin-drawer-name">Dashboard</span>
+                                    <small class="admin-drawer-desc">Métricas y resumen ejecutivo</small>
+                                </div>
+                            </div>
+                            <span class="nav-badge" id="badge-nav-dashboard">0</span>
+                        </button>
 
-                    <button type="button" class="admin-nav-pill" data-tab="catalogo" id="adm-nav-catalogo">
-                        <span class="pill-icon">🥤</span>
-                        <span class="pill-text">Productos &amp; Inventario</span>
-                        <span class="nav-badge" id="badge-nav-total-productos">0</span>
-                    </button>
+                        <button type="button" class="admin-drawer-item admin-nav-pill btn-pill-pos" data-tab="pos" id="adm-nav-pos">
+                            <div class="admin-drawer-item-left">
+                                <span class="admin-drawer-icon">🏪</span>
+                                <div class="admin-drawer-info">
+                                    <span class="admin-drawer-name" style="color: #4ade80; font-weight: 700;">Venta Local (POS)</span>
+                                    <small class="admin-drawer-desc">Caja registradora táctil</small>
+                                </div>
+                            </div>
+                            <span class="admin-drawer-pos-tag">CAJA</span>
+                        </button>
 
-                    <button type="button" class="admin-nav-pill" data-tab="servicios" id="adm-nav-servicios">
-                        <span class="pill-icon">🎪</span>
-                        <span class="pill-text">Servicios &amp; Eventos</span>
-                        <span class="nav-badge" id="badge-nav-servicios">0</span>
-                    </button>
+                        <button type="button" class="admin-drawer-item admin-nav-pill" data-tab="pedidos" id="adm-nav-pedidos">
+                            <div class="admin-drawer-item-left">
+                                <span class="admin-drawer-icon">🛵</span>
+                                <div class="admin-drawer-info">
+                                    <span class="admin-drawer-name">Pedidos</span>
+                                    <small class="admin-drawer-desc">Despacho y domicilios en vivo</small>
+                                </div>
+                            </div>
+                            <span class="nav-badge" id="badge-nav-pedidos-activos">0</span>
+                        </button>
 
-                    <button type="button" class="admin-nav-pill" data-tab="historial" id="adm-nav-historial">
-                        <span class="pill-icon">📜</span>
-                        <span class="pill-text">Historial</span>
-                        <span class="nav-badge" id="badge-nav-historial">0</span>
-                    </button>
+                        <button type="button" class="admin-drawer-item admin-nav-pill" data-tab="historial" id="adm-nav-historial">
+                            <div class="admin-drawer-item-left">
+                                <span class="admin-drawer-icon">📜</span>
+                                <div class="admin-drawer-info">
+                                    <span class="admin-drawer-name">Historial</span>
+                                    <small class="admin-drawer-desc">Órdenes archivadas y reportes</small>
+                                </div>
+                            </div>
+                            <span class="nav-badge" id="badge-nav-historial">0</span>
+                        </button>
+                    </div>
 
-                    <button type="button" class="admin-nav-pill" data-tab="config" id="adm-nav-config">
-                        <span class="pill-icon">⚙️</span>
-                        <span class="pill-text">Configuración Negocio</span>
-                    </button>
+                    <!-- GRUPO 2: CATÁLOGO & SERVICIOS -->
+                    <div class="admin-drawer-group">
+                        <div class="admin-drawer-group-title">🍧 CATÁLOGO & SERVICIOS</div>
 
-                    <button type="button" class="admin-nav-pill" data-tab="admins" id="adm-nav-admins">
-                        <span class="pill-icon">👥</span>
-                        <span class="pill-text">Administradores</span>
-                        <span class="nav-badge" id="badge-nav-admins">0</span>
-                    </button>
+                        <button type="button" class="admin-drawer-item admin-nav-pill" data-tab="catalogo" id="adm-nav-catalogo">
+                            <div class="admin-drawer-item-left">
+                                <span class="admin-drawer-icon">🥤</span>
+                                <div class="admin-drawer-info">
+                                    <span class="admin-drawer-name">Productos &amp; Inventario</span>
+                                    <small class="admin-drawer-desc">Sabores, precios y stock</small>
+                                </div>
+                            </div>
+                            <span class="nav-badge" id="badge-nav-total-productos">0</span>
+                        </button>
 
-                    <button type="button" class="admin-nav-pill" data-tab="clientes" id="adm-nav-clientes">
-                        <span class="pill-icon">🌟</span>
-                        <span class="pill-text">Clientes &amp; Puntos</span>
-                        <span class="nav-badge" id="badge-nav-clientes">0</span>
-                    </button>
+                        <button type="button" class="admin-drawer-item admin-nav-pill" data-tab="servicios" id="adm-nav-servicios">
+                            <div class="admin-drawer-item-left">
+                                <span class="admin-drawer-icon">🎪</span>
+                                <div class="admin-drawer-info">
+                                    <span class="admin-drawer-name">Servicios &amp; Eventos</span>
+                                    <small class="admin-drawer-desc">Máquinas y cotizaciones</small>
+                                </div>
+                            </div>
+                            <span class="nav-badge" id="badge-nav-servicios">0</span>
+                        </button>
+                    </div>
 
-                    <button type="button" class="admin-nav-pill" data-tab="juegos" id="adm-nav-juegos">
-                        <span class="pill-icon">🎮</span>
-                        <span class="pill-text">Ruleta &amp; Raspa</span>
-                    </button>
+                    <!-- GRUPO 3: FIDELIZACIÓN & GAMIFICACIÓN -->
+                    <div class="admin-drawer-group">
+                        <div class="admin-drawer-group-title">🎁 FIDELIZACIÓN & GAMIFICACIÓN</div>
 
-                    <div class="admin-nav-divider"></div>
+                        <button type="button" class="admin-drawer-item admin-nav-pill" data-tab="clientes" id="adm-nav-clientes">
+                            <div class="admin-drawer-item-left">
+                                <span class="admin-drawer-icon">🌟</span>
+                                <div class="admin-drawer-info">
+                                    <span class="admin-drawer-name">Clientes &amp; Puntos</span>
+                                    <small class="admin-drawer-desc">Directorio y saldo GraniPoints</small>
+                                </div>
+                            </div>
+                            <span class="nav-badge" id="badge-nav-clientes">0</span>
+                        </button>
 
-                    <!-- Botones Ver Tienda y Cerrar Sesión integrados en la barra -->
-                    <button type="button" id="btn-admin-volver-tienda" class="admin-nav-pill btn-pill-store"
+                        <button type="button" class="admin-drawer-item admin-nav-pill" data-tab="juegos" id="adm-nav-juegos">
+                            <div class="admin-drawer-item-left">
+                                <span class="admin-drawer-icon">🎮</span>
+                                <div class="admin-drawer-info">
+                                    <span class="admin-drawer-name">Ruleta &amp; Raspa</span>
+                                    <small class="admin-drawer-desc">Configurar probabilidades y premios</small>
+                                </div>
+                            </div>
+                        </button>
+                    </div>
+
+                    <!-- GRUPO 4: CONFIGURACIÓN & SISTEMA -->
+                    <div class="admin-drawer-group">
+                        <div class="admin-drawer-group-title">⚙️ CONFIGURACIÓN & SISTEMA</div>
+
+                        <button type="button" class="admin-drawer-item admin-nav-pill" data-tab="config" id="adm-nav-config">
+                            <div class="admin-drawer-item-left">
+                                <span class="admin-drawer-icon">⚙️</span>
+                                <div class="admin-drawer-info">
+                                    <span class="admin-drawer-name">Configuración Negocio</span>
+                                    <small class="admin-drawer-desc">Sede, domicilios y fotos portada</small>
+                                </div>
+                            </div>
+                        </button>
+
+                        <button type="button" class="admin-drawer-item admin-nav-pill" data-tab="admins" id="adm-nav-admins">
+                            <div class="admin-drawer-item-left">
+                                <span class="admin-drawer-icon">👥</span>
+                                <div class="admin-drawer-info">
+                                    <span class="admin-drawer-name">Administradores</span>
+                                    <small class="admin-drawer-desc">Gestión de credenciales y roles</small>
+                                </div>
+                            </div>
+                            <span class="nav-badge" id="badge-nav-admins">0</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- FOOTER DEL DRAWER -->
+                <div class="admin-drawer-footer">
+                    <button type="button" id="btn-admin-volver-tienda" class="admin-drawer-footer-btn btn-drawer-store"
                         title="Ir a la tienda pública de clientes">
-                        <span class="pill-icon">🌐</span>
-                        <span class="pill-text">Ver Tienda</span>
+                        <span class="footer-btn-icon">🌐</span>
+                        <span class="footer-btn-text">Ver Tienda</span>
                     </button>
 
-                    <button type="button" id="btn-admin-logout" class="admin-nav-pill btn-pill-logout"
+                    <button type="button" id="btn-admin-logout" class="admin-drawer-footer-btn btn-drawer-logout"
                         title="Cerrar sesión de administrador">
-                        <span class="pill-icon">🚪</span>
-                        <span class="pill-text">Cerrar Sesión</span>
-                    </button></div>
-            </nav>
+                        <span class="footer-btn-icon">🚪</span>
+                        <span class="footer-btn-text">Cerrar Sesión</span>
+                    </button>
+                </div>
+            </aside>
 
             <!-- ÁREA PRINCIPAL DEL PANEL (ANCHO COMPLETO) -->
             <main class="admin-main-content admin-main-fullwidth">
@@ -4127,8 +4231,8 @@
     </div>
 
     <!-- Scripts de la aplicación -->
-    <script src="/js/granizados.js?v=23.0"></script>
-    <script src="/js/admin.js?v=23.0"></script>
+    <script src="/js/granizados.js?v=24.0"></script>
+    <script src="/js/admin.js?v=24.0"></script>
 </body>
 
 </html>

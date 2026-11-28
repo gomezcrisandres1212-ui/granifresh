@@ -5474,44 +5474,214 @@ nav.admin-horizontal-nav-bar {
   width: 100%;
 }
 
-/* Header Maestro Horizontal */
+/* Header Maestro Horizontal del Panel Admin */
 .admin-top-master-header {
-  background: #101412;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 14px 28px;
+  background: rgba(16, 20, 18, 0.96);
+  border-bottom: 1.5px solid rgba(0, 255, 135, 0.2);
+  padding: 12px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
+  gap: 16px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+}
+
+.admin-header-left-col {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* Botón Hamburguesa Estilizado para el Panel Admin */
+.admin-hamburger-btn {
+  background: rgba(0, 255, 135, 0.08) !important;
+  border: 1.5px solid rgba(0, 255, 135, 0.45) !important;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.4), 0 0 10px rgba(0, 255, 135, 0.15) !important;
+}
+
+.admin-hamburger-btn:hover {
+  background: rgba(0, 255, 135, 0.18) !important;
+  border-color: #00FF87 !important;
+  box-shadow: 0 0 20px rgba(0, 255, 135, 0.45) !important;
+  transform: translateY(-1px) scale(1.03) !important;
+}
+
+.admin-hamburger-btn .hamburger-line {
+  background: #00FF87 !important;
+}
+
+.admin-hamburger-btn:hover .hamburger-line {
+  background: #FFFFFF !important;
+}
+
+.admin-hamburger-btn .hamburger-label {
+  color: #00FF87;
+  font-weight: 800;
+  font-size: 0.82rem;
+  letter-spacing: 0.8px;
+}
+
+.admin-hamburger-btn:hover .hamburger-label {
+  color: #FFFFFF;
 }
 
 .admin-brand-horizontal {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .admin-brand-horizontal .admin-brand-icon {
-  font-size: 1.8rem;
+  font-size: 1.6rem;
   background: rgba(0, 255, 135, 0.1);
-  padding: 6px 10px;
-  border-radius: 12px;
+  padding: 5px 8px;
+  border-radius: 10px;
   border: 1px solid rgba(0, 255, 135, 0.25);
-  box-shadow: 0 0 15px rgba(0, 255, 135, 0.2);
+  box-shadow: 0 0 12px rgba(0, 255, 135, 0.18);
 }
 
+.admin-brand-horizontal .admin-brand-title {
+  font-size: 1.15rem;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #FFFFFF;
+  margin: 0;
+  line-height: 1.1;
+}
+
+.admin-brand-horizontal .admin-brand-badge {
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: #00FF87;
+  letter-spacing: 0.8px;
+  display: block;
+}
+
+/* Indicador Central de Sección Activa */
 .admin-header-center-info {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  text-align: center;
+  justify-content: center;
 }
 
+.admin-active-section-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(0, 0, 0, 0.55);
+  border: 1.5px solid rgba(0, 255, 135, 0.35);
+  padding: 7px 20px;
+  border-radius: 99px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), 0 0 14px rgba(0, 255, 135, 0.12);
+  user-select: none;
+  transition: all 0.25s ease;
+}
+
+.admin-active-section-pill:hover {
+  border-color: #00FF87;
+  box-shadow: 0 4px 20px rgba(0, 255, 135, 0.25);
+}
+
+.admin-active-tab-icon {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.admin-active-tab-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #00FF87;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Acciones Rápidas en Header Derecho */
 .admin-top-actions-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+}
+
+.btn-admin-quick-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 99px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+}
+
+.btn-admin-quick-action.btn-quick-pos {
+  background: rgba(34, 197, 94, 0.12);
+  border-color: rgba(74, 222, 128, 0.4);
+  color: #4ade80;
+}
+
+.btn-admin-quick-action.btn-quick-pos:hover {
+  background: rgba(34, 197, 94, 0.25);
+  border-color: #4ade80;
+  box-shadow: 0 0 15px rgba(74, 222, 128, 0.4);
+  transform: translateY(-1px);
+}
+
+.btn-admin-quick-action.btn-quick-pedidos {
+  background: rgba(255, 183, 3, 0.1);
+  border-color: rgba(255, 183, 3, 0.4);
+  color: #FFB703;
+  position: relative;
+}
+
+.btn-admin-quick-action.btn-quick-pedidos:hover {
+  background: rgba(255, 183, 3, 0.22);
+  border-color: #FFB703;
+  box-shadow: 0 0 15px rgba(255, 183, 3, 0.4);
+  transform: translateY(-1px);
+}
+
+.badge-header-orders {
+  background: #EF4444;
+  color: #fff;
+  border-radius: 99px;
+  padding: 1px 7px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
+}
+
+.btn-admin-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  padding: 7px 14px;
+  border-radius: 99px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-family: inherit;
+}
+
+.btn-admin-action:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #fff;
 }
 
 .admin-user-pill {
@@ -5519,30 +5689,293 @@ nav.admin-horizontal-nav-bar {
   align-items: center;
   gap: 8px;
   background: rgba(255, 255, 255, 0.04);
-  padding: 6px 14px;
+  padding: 6px 12px;
   border-radius: 99px;
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .admin-user-avatar {
-  font-size: 1rem;
+  font-size: 0.95rem;
 }
 
 .admin-user-name {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 800;
   color: #fff;
 }
 
-/* BARRA HORIZONTAL DE APARTADOS / PESTAÑAS (PILLS EN LÍNEA) */
-.admin-horizontal-nav-bar {
-  background: #141916;
-  border-bottom: 1px solid rgba(0, 255, 135, 0.18);
-  padding: 10px 24px;
-  position: sticky;
+/* ==========================================================
+   DRAWER OFFCANVAS DE NAVEGACIÓN MODERNA DEL PANEL ADMIN
+   ========================================================== */
+.admin-nav-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: 998;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.admin-nav-drawer-backdrop.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.admin-nav-drawer {
+  position: fixed;
   top: 0;
-  z-index: 50;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  left: 0;
+  bottom: 0;
+  width: 350px;
+  max-width: 88vw;
+  background: linear-gradient(185deg, #0e1713 0%, #060b09 100%);
+  border-right: 1.5px solid rgba(0, 255, 135, 0.35);
+  box-shadow: 14px 0 45px rgba(0, 0, 0, 0.9), 0 0 25px rgba(0, 255, 135, 0.15);
+  z-index: 999;
+  transform: translateX(-100%);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.admin-nav-drawer.active {
+  transform: translateX(0);
+}
+
+.admin-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px 16px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.admin-drawer-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-drawer-brand .admin-drawer-icon {
+  font-size: 1.7rem;
+  background: rgba(0, 255, 135, 0.12);
+  padding: 4px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 255, 135, 0.3);
+}
+
+.admin-drawer-brand-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-drawer-title {
+  font-size: 1.12rem;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  color: #FFFFFF;
+  line-height: 1.1;
+}
+
+.admin-drawer-badge {
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: #00FF87;
+  letter-spacing: 1px;
+  margin-top: 2px;
+}
+
+.admin-drawer-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.admin-drawer-close:hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: #EF4444;
+  color: #EF4444;
+  transform: rotate(90deg);
+}
+
+.admin-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overscroll-behavior: contain;
+}
+
+.admin-drawer-body::-webkit-scrollbar {
+  width: 6px;
+}
+.admin-drawer-body::-webkit-scrollbar-thumb {
+  background: rgba(0, 255, 135, 0.2);
+  border-radius: 99px;
+}
+
+.admin-drawer-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.admin-drawer-group-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.45);
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  padding: 0 8px 4px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  margin-bottom: 2px;
+}
+
+.admin-drawer-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid transparent;
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  text-align: left;
+  user-select: none;
+  font-family: inherit;
+}
+
+.admin-drawer-item:hover {
+  background: rgba(0, 255, 135, 0.08);
+  border-color: rgba(0, 255, 135, 0.25);
+  color: #FFFFFF;
+  transform: translateX(3px);
+}
+
+.admin-drawer-item.active {
+  background: linear-gradient(135deg, rgba(0, 255, 135, 0.18) 0%, rgba(96, 239, 255, 0.1) 100%) !important;
+  border-color: #00FF87 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 16px rgba(0, 255, 135, 0.18) !important;
+  font-weight: 800 !important;
+}
+
+.admin-drawer-item-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-drawer-item .admin-drawer-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.admin-drawer-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-drawer-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.admin-drawer-desc {
+  font-size: 0.7rem;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.admin-drawer-item.active .admin-drawer-desc {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.admin-drawer-pos-tag {
+  background: rgba(34, 197, 94, 0.2);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.5);
+  border-radius: 6px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  letter-spacing: 0.5px;
+}
+
+.admin-drawer-footer {
+  padding: 14px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  gap: 10px;
+}
+
+.admin-drawer-footer-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-family: inherit;
+  user-select: none;
+}
+
+.btn-drawer-store {
+  background: rgba(96, 239, 255, 0.1);
+  border: 1.5px solid rgba(96, 239, 255, 0.35);
+  color: #60EFFF;
+}
+
+.btn-drawer-store:hover {
+  background: rgba(96, 239, 255, 0.22);
+  border-color: #60EFFF;
+  box-shadow: 0 0 14px rgba(96, 239, 255, 0.35);
+  transform: translateY(-1px);
+}
+
+.btn-drawer-logout {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1.5px solid rgba(239, 68, 68, 0.35);
+  color: #F87171;
+}
+
+.btn-drawer-logout:hover {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: #EF4444;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.35);
+  transform: translateY(-1px);
+}
+
+/* Compatibilidad con clases existentes */
+.admin-horizontal-nav-bar {
+  display: none !important;
 }
 
 .admin-pills-scroll-track {
@@ -8848,47 +9281,79 @@ nav {
    ========================================================== */
 @media (max-width: 900px) {
   .admin-top-master-header {
-    padding: 10px 14px !important;
+    padding: 10px 12px !important;
     gap: 8px !important;
   }
 
-  .admin-horizontal-nav-bar {
-    padding: 8px 10px !important;
-    position: sticky !important;
-    top: 0 !important;
-    z-index: 100 !important;
-    background: rgba(20, 25, 22, 0.98) !important;
-    backdrop-filter: blur(14px) !important;
-    -webkit-backdrop-filter: blur(14px) !important;
-    border-bottom: 1px solid rgba(0, 255, 135, 0.25) !important;
+  .admin-active-section-pill {
+    padding: 5px 12px !important;
+    gap: 6px !important;
   }
 
-  /* Pista horizontal deslizable de una sola fila compacta (No ocupa toda la pantalla) */
-  .admin-pills-scroll-track {
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    -webkit-overflow-scrolling: touch !important;
-    justify-content: flex-start !important;
-    gap: 8px !important;
-    padding: 4px 4px 6px 4px !important;
-    scrollbar-width: none !important;
-    width: 100% !important;
+  .admin-active-tab-title {
+    font-size: 0.78rem !important;
   }
 
-  .admin-pills-scroll-track::-webkit-scrollbar {
+  .admin-brand-horizontal .admin-brand-badge {
     display: none !important;
   }
 
-  .admin-nav-pill {
-    padding: 7px 14px !important;
-    font-size: 0.8rem !important;
+  .admin-top-actions-right {
     gap: 6px !important;
-    white-space: nowrap !important;
-    flex: 0 0 auto !important;
-    border-radius: 99px !important;
   }
 
+  .admin-user-pill {
+    display: none !important;
+  }
+
+  .admin-action-btn-text {
+    display: none !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .admin-top-master-header {
+    padding: 8px 10px !important;
+    flex-wrap: nowrap !important;
+  }
+
+  .admin-brand-horizontal .admin-brand-title {
+    display: none !important;
+  }
+
+  .admin-hamburger-btn {
+    padding: 7px 12px !important;
+  }
+
+  .admin-hamburger-btn .hamburger-label {
+    display: none !important;
+  }
+
+  .admin-active-section-pill {
+    padding: 4px 10px !important;
+  }
+
+  .admin-active-tab-title {
+    font-size: 0.74rem !important;
+    max-width: 120px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  .quick-btn-text {
+    display: none !important;
+  }
+
+  .btn-admin-quick-action {
+    padding: 6px 10px !important;
+  }
+
+  .admin-nav-drawer {
+    width: 310px !important;
+  }
+}
+
+@media (max-width: 900px) {
   .admin-main-fullwidth {
     padding: 12px 10px 80px 10px !important;
   }
