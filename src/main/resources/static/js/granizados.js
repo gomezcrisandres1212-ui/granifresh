@@ -1808,8 +1808,20 @@
     if (cl && cl.latitud && cl.longitud && checkoutMap && checkoutMarker) {
       var cLat = Number(cl.latitud);
       var cLng = Number(cl.longitud);
-      checkoutMap.setView([cLat, cLng], 16);
-      checkoutMarker.setLatLng([cLat, cLng]);
+      var esDefaultBahia = (Math.abs(cLat - 10.4075) < 0.005 && Math.abs(cLng - (-75.5255)) < 0.005);
+      if (!esDefaultBahia) {
+        checkoutMap.setView([cLat, cLng], 16);
+        checkoutMarker.setLatLng([cLat, cLng]);
+        window.checkoutPinFueMovido = true;
+      } else if (dirCompleta) {
+        setTimeout(function () {
+          geocodificarDireccionCheckout();
+        }, 300);
+      }
+    } else if (dirCompleta) {
+      setTimeout(function () {
+        geocodificarDireccionCheckout();
+      }, 300);
     }
   }
   window.autoRellenarCheckoutCliente = autoRellenarCheckoutCliente;
@@ -1850,11 +1862,13 @@
       checkoutMarker.bindPopup('<b style="color:#00B4D8;">📍 Tu Ubicación de Entrega</b><br><small>Mueve el pin o toca el mapa para fijar tu dirección exacta</small>').openPopup();
 
       checkoutMarker.on("dragend", function (e) {
+        window.checkoutPinFueMovido = true;
         var pos = e.target.getLatLng();
         reverseGeocodeCheckout(pos.lat, pos.lng);
       });
 
       checkoutMap.on("click", function (e) {
+        window.checkoutPinFueMovido = true;
         checkoutMarker.setLatLng(e.latlng);
         reverseGeocodeCheckout(e.latlng.lat, e.latlng.lng);
       });
@@ -2001,6 +2015,7 @@
   };
 
   function aplicarCoordenadasCheckout(lat, lon, textoEtiqueta) {
+    window.checkoutPinFueMovido = true;
     if (!checkoutMap) {
       if (window.inicializarMapaCheckout) window.inicializarMapaCheckout();
     }
@@ -2014,32 +2029,61 @@
     if (window.showToast) window.showToast("Ubicación encontrada en el mapa 🎯", "success");
   }
 
-  async function geocodificarDireccionCheckout() {
-    var dir = document.getElementById("checkout-direccion") ? document.getElementById("checkout-direccion").value.trim() : "";
-    if (!dir || dir.length < 4) return;
+  async function geocodificarTextoAsync(texto) {
+    if (!texto || texto.trim().length < 3) return null;
+    var consultas = [];
+    var t = texto.trim();
 
-    var query = dir;
-    if (query.toLowerCase().indexOf("colombia") === -1) {
-      query += ", Cartagena, Colombia";
+    // Consulta 1: Texto completo con Cartagena
+    var q1 = t;
+    if (q1.toLowerCase().indexOf("cartagena") === -1 && q1.toLowerCase().indexOf("colombia") === -1) {
+      q1 += ", Cartagena, Colombia";
+    }
+    consultas.push(q1);
+
+    // Consulta 2: Si tiene comas (ej: "Carrera 87, El Pozón"), intentar la última parte (barrio)
+    if (t.indexOf(",") !== -1) {
+      var partes = t.split(",");
+      var ultimaParte = partes[partes.length - 1].trim();
+      if (ultimaParte.length >= 3 && ultimaParte.toLowerCase().indexOf("cartagena") === -1) {
+        consultas.push(ultimaParte + ", Cartagena, Colombia");
+      }
     }
 
-    try {
-      var url = "https://nominatim.openstreetmap.org/search?format=json&q=" + encodeURIComponent(query) + "&limit=1";
-      var res = await fetch(url, { headers: { "Accept-Language": "es" } });
-      if (res.ok) {
-        var data = await res.json();
-        if (data && data.length > 0) {
-          var lat = parseFloat(data[0].lat);
-          var lon = parseFloat(data[0].lon);
-          if (checkoutMap && checkoutMarker) {
-            checkoutMap.setView([lat, lon], 16);
-            checkoutMarker.setLatLng([lat, lon]);
-            checkoutMarker.setPopupContent('<b style="color:#00B4D8;">📍 ' + escapeHtmlText(dir) + '</b>').openPopup();
+    for (var i = 0; i < consultas.length; i++) {
+      try {
+        var url = "https://nominatim.openstreetmap.org/search?format=json&q=" + encodeURIComponent(consultas[i]) + "&limit=1";
+        var res = await fetch(url, { headers: { "Accept-Language": "es" } });
+        if (res.ok) {
+          var data = await res.json();
+          if (data && data.length > 0) {
+            var lat = parseFloat(data[0].lat);
+            var lon = parseFloat(data[0].lon);
+            if (!isNaN(lat) && !isNaN(lon)) {
+              return { lat: lat, lng: lon, etiqueta: data[0].name || t };
+            }
           }
         }
+      } catch (e) {
+        console.warn("Error geocodificando consulta:", consultas[i], e);
       }
-    } catch (e) {
-      console.warn("Geocodificación checkout error:", e);
+    }
+    return null;
+  }
+
+  async function geocodificarDireccionCheckout() {
+    var dir = document.getElementById("checkout-direccion") ? document.getElementById("checkout-direccion").value.trim() : "";
+    if (!dir || dir.length < 3) return;
+
+    var geo = await geocodificarTextoAsync(dir);
+    if (geo && geo.lat && geo.lng) {
+      window.checkoutPinFueMovido = true;
+      if (checkoutMap && checkoutMarker) {
+        checkoutMap.setView([geo.lat, geo.lng], 16);
+        checkoutMarker.setLatLng([geo.lat, geo.lng]);
+        checkoutMarker.setPopupContent('<b style="color:#00B4D8;">📍 ' + escapeHtmlText(geo.etiqueta || dir) + '</b><br><small style="color:#10B981; font-weight:700;">Dirección localizada</small>').openPopup();
+        checkoutMap.invalidateSize();
+      }
     }
   }
 
@@ -2079,6 +2123,7 @@
         var lat = pos.coords.latitude;
         var lng = pos.coords.longitude;
         var accuracy = pos.coords.accuracy || 0;
+        window.checkoutPinFueMovido = true;
 
         if (checkoutMap && checkoutMarker) {
           checkoutMap.setView([lat, lng], 17);
@@ -2207,13 +2252,32 @@
     if (checkoutMarker && typeof checkoutMarker.getLatLng === "function") {
       var ll = checkoutMarker.getLatLng();
       if (ll && ll.lat && ll.lng) {
-        coordLat = Number(ll.lat);
-        coordLng = Number(ll.lng);
+        var esDefaultBahia = (Math.abs(Number(ll.lat) - 10.4075) < 0.005 && Math.abs(Number(ll.lng) - (-75.5255)) < 0.005);
+        if (window.checkoutPinFueMovido || !esDefaultBahia) {
+          coordLat = Number(ll.lat);
+          coordLng = Number(ll.lng);
+        }
       }
     }
     if (!coordLat && cl && cl.latitud && cl.longitud) {
-      coordLat = Number(cl.latitud);
-      coordLng = Number(cl.longitud);
+      var esClDefault = (Math.abs(Number(cl.latitud) - 10.4075) < 0.005 && Math.abs(Number(cl.longitud) - (-75.5255)) < 0.005);
+      if (!esClDefault) {
+        coordLat = Number(cl.latitud);
+        coordLng = Number(cl.longitud);
+      }
+    }
+
+    // Si es domicilio y aún no tiene coordenadas o estaban en la bahía por defecto, geocodificar preventivamente
+    if (isDom && !coordLat && dirFinal && dirFinal.length >= 3) {
+      try {
+        var geoRapido = await geocodificarTextoAsync(dirFinal);
+        if (geoRapido && geoRapido.lat && geoRapido.lng) {
+          coordLat = Number(geoRapido.lat);
+          coordLng = Number(geoRapido.lng);
+        }
+      } catch (errGeo) {
+        console.warn("Geocodificación preventiva en checkout:", errGeo);
+      }
     }
 
     var payload = {

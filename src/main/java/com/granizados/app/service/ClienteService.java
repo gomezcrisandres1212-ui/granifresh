@@ -81,8 +81,8 @@ public class ClienteService {
         cliente.setDireccionPredeterminada(dto.getDireccion().trim());
         cliente.setBarrioPredeterminado(dto.getBarrio().trim());
         cliente.setIndicacionesPredeterminadas(dto.getIndicaciones().trim());
-        cliente.setLatitud(dto.getLatitud() != null ? dto.getLatitud() : 10.4075);
-        cliente.setLongitud(dto.getLongitud() != null ? dto.getLongitud() : -75.5255);
+        cliente.setLatitud(dto.getLatitud());
+        cliente.setLongitud(dto.getLongitud());
 
         int puntosBienvenida = config.getPuntosBienvenidaRegistro();
         cliente.setGranipoints(puntosBienvenida);

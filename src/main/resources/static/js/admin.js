@@ -1362,9 +1362,10 @@ function inicializarMinimapaPedido(p) {
     // Configuración de la tienda o centro de Cartagena
     const confLat = (AdminState.configuracion && AdminState.configuracion.latitud) ? Number(AdminState.configuracion.latitud) : 10.4075;
     const confLng = (AdminState.configuracion && AdminState.configuracion.longitud) ? Number(AdminState.configuracion.longitud) : -75.5255;
+    const esDefaultBahia = (!lat || !lng || (Math.abs(lat - 10.4075) < 0.005 && Math.abs(lng - (-75.5255)) < 0.005));
     const finalLat = (lat && !isNaN(lat)) ? lat : confLat;
     const finalLng = (lng && !isNaN(lng)) ? lng : confLng;
-    const tieneGpsExacto = (lat && !isNaN(lat) && lng && !isNaN(lng));
+    const tieneGpsExacto = (lat && !isNaN(lat) && lng && !isNaN(lng) && !esDefaultBahia);
 
     // Link a Google Maps
     const gmapsLink = document.getElementById('btn-modal-gmaps-link');
@@ -1409,11 +1410,79 @@ function inicializarMinimapaPedido(p) {
     `;
     marker.bindPopup(popupHtml).openPopup();
 
+    // Si las coordenadas cayeron en la bahía por defecto o no son exactas, geocodificar dinámicamente la dirección del cliente
+    if (!tieneGpsExacto && p.clienteDireccion && !p.clienteDireccion.toLowerCase().startsWith('recogida')) {
+        geocodificarYCentrarMinimapaAdmin(p, marker, modalPedidoMapInstance, gmapsLink);
+    }
+
     setTimeout(() => {
         if (modalPedidoMapInstance) {
             modalPedidoMapInstance.invalidateSize();
         }
     }, 200);
+}
+
+async function geocodificarYCentrarMinimapaAdmin(p, marker, mapInstance, gmapsLink) {
+    const dir = (p.clienteDireccion || '').trim();
+    if (!dir || dir.toLowerCase().startsWith('recogida') || dir.length < 3) return;
+
+    const queries = [];
+    const barrio = (p.barrio && !p.barrio.toLowerCase().includes('express') && !p.barrio.toLowerCase().includes('recogida')) ? p.barrio.trim() : '';
+
+    // Consulta 1: Dirección completa con barrio y Cartagena
+    let q1 = dir;
+    if (barrio && !dir.toLowerCase().includes(barrio.toLowerCase())) {
+        q1 += `, ${barrio}`;
+    }
+    if (!q1.toLowerCase().includes('cartagena')) {
+        q1 += ', Cartagena, Colombia';
+    }
+    queries.push(q1);
+
+    // Consulta 2: Si tiene comas (ej: "Carrera 87, El Pozón"), intentar la última parte (el barrio)
+    if (dir.includes(',')) {
+        const partes = dir.split(',');
+        const ultimaParte = partes[partes.length - 1].trim();
+        if (ultimaParte.length >= 3 && !ultimaParte.toLowerCase().includes('cartagena')) {
+            queries.push(`${ultimaParte}, Cartagena, Colombia`);
+        }
+    }
+
+    // Consulta 3: Solo el barrio si existe
+    if (barrio && !queries.some(q => q.startsWith(barrio))) {
+        queries.push(`${barrio}, Cartagena, Colombia`);
+    }
+
+    for (const q of queries) {
+        try {
+            const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`;
+            const res = await fetch(url, { headers: { 'Accept-Language': 'es' } });
+            if (res.ok) {
+                const data = await res.json();
+                if (data && data.length > 0) {
+                    const newLat = parseFloat(data[0].lat);
+                    const newLng = parseFloat(data[0].lon);
+                    if (!isNaN(newLat) && !isNaN(newLng)) {
+                        marker.setLatLng([newLat, newLng]);
+                        mapInstance.setView([newLat, newLng], 16);
+                        if (gmapsLink) {
+                            gmapsLink.href = `https://www.google.com/maps/search/?api=1&query=${newLat},${newLng}`;
+                        }
+                        marker.setPopupContent(`
+                            <div style="font-family:'Outfit',sans-serif; color:#0b130e; min-width:180px; padding:2px;">
+                                <b style="color:#059669; font-size:0.92rem; display:block; margin-bottom:2px;">🛵 ${escapeHtmlAdmin(p.clienteNombre || 'Cliente')}</b>
+                                <span style="font-weight:700; font-size:0.86rem; color:#1F2937; display:block;">${escapeHtmlAdmin(p.clienteDireccion || 'Dirección de Entrega')}</span>
+                                <small style="color:#059669; font-weight:700;">🎯 Ubicación localizada (${escapeHtmlAdmin(data[0].name || barrio || 'Cartagena')})</small>
+                            </div>
+                        `).openPopup();
+                        break;
+                    }
+                }
+            }
+        } catch (err) {
+            console.warn("Fallo geocodificación minimapa admin:", err);
+        }
+    }
 }
 
 // ==========================================================
