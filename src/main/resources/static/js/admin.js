@@ -1890,12 +1890,29 @@ function renderizarTablaGranizados() {
     let lista = AdminState.granizados || [];
 
     // Filtro por categoría o stock
-    const cat = AdminState.filtroCategoriaGranizado;
-    if (cat === 'tropical') lista = lista.filter(g => (g.categoriaSlug || '').toLowerCase().includes('tropical'));
-    else if (cat === 'berries') lista = lista.filter(g => (g.categoriaSlug || '').toLowerCase().includes('berries') || (g.nombre || '').toLowerCase().includes('fresa') || (g.nombre || '').toLowerCase().includes('mora'));
-    else if (cat === 'citrus') lista = lista.filter(g => (g.categoriaSlug || '').toLowerCase().includes('citrus') || (g.nombre || '').toLowerCase().includes('lulo') || (g.nombre || '').toLowerCase().includes('limon'));
-    else if (cat === 'STOCK_BAJO') lista = lista.filter(g => (g.stockDisponible ?? 25) <= 10 && (g.stockDisponible ?? 25) > 0);
-    else if (cat === 'AGOTADO') lista = lista.filter(g => (g.stockDisponible ?? 25) === 0);
+    const cat = (AdminState.filtroCategoriaGranizado || 'TODOS').trim().toLowerCase();
+    if (cat === 'stock_bajo') {
+        lista = lista.filter(g => (g.stockDisponible ?? 25) <= 10 && (g.stockDisponible ?? 25) > 0);
+    } else if (cat === 'agotado') {
+        lista = lista.filter(g => (g.stockDisponible ?? 25) === 0);
+    } else if (cat !== 'todos') {
+        lista = lista.filter(g => {
+            const gCat = (g.categoriaSlug || g.categoria || '').trim().toLowerCase();
+            const gNom = (g.nombre || '').trim().toLowerCase();
+            if (gCat === cat || (g.categoriaSlug && g.categoriaSlug.toLowerCase() === cat)) return true;
+            if (cat.includes('graniza')) {
+                return !gNom.includes('empaque') && !gCat.includes('empaque') &&
+                       (gNom.includes('granizado') || gNom.includes('maracumango') || ['tropical','berries','citrus','sin-alcohol','con-alcohol',''].includes(gCat) || !g.categoriaSlug);
+            }
+            if (cat.includes('empaq')) {
+                return gNom.includes('empaque') || gCat.includes('empaque');
+            }
+            if (cat === 'tropical') return gCat.includes('tropical');
+            if (cat === 'berries') return gCat.includes('berries') || gNom.includes('fresa') || gNom.includes('mora');
+            if (cat === 'citrus') return gCat.includes('citrus') || gNom.includes('lulo') || gNom.includes('limon');
+            return gNom.includes(cat) || gCat.includes(cat);
+        });
+    }
 
     // Buscador
     const q = AdminState.busquedaGranizado;
@@ -4571,9 +4588,11 @@ function renderizarCatalogoPos() {
         // Solo granizados activos
         if (g.disponible === false || g.pausado === true || g.activo === false) return false;
         
-        // Filtro categoría
+        // Filtro categoría inteligente
         if (filtroCat !== 'todos') {
             const gCat = (g.categoriaSlug || g.categoria || '').trim().toLowerCase();
+            const gNom = (g.nombre || '').trim().toLowerCase();
+            const gTipo = (g.tipo || '').trim().toLowerCase();
             const catObj = (AdminState.categorias || []).find(c => 
                 (c.slug && c.slug.toLowerCase() === gCat) || 
                 (c.nombre && c.nombre.toLowerCase() === gCat)
@@ -4581,9 +4600,24 @@ function renderizarCatalogoPos() {
             const catSlug = catObj && catObj.slug ? catObj.slug.toLowerCase() : gCat;
             const catNombre = catObj && catObj.nombre ? catObj.nombre.toLowerCase() : gCat;
 
-            if (gCat !== filtroCat && catSlug !== filtroCat && catNombre !== filtroCat) {
-                return false;
+            let coincide = (gCat === filtroCat || catSlug === filtroCat || catNombre === filtroCat);
+
+            if (!coincide) {
+                if (filtroCat.includes('graniza')) {
+                    // Si el filtro seleccionado es "granizados", incluir todos los sabores de granizados
+                    coincide = !gNom.includes('empaque') && !gCat.includes('empaque') && !gTipo.includes('empaque') &&
+                               (gNom.includes('granizado') || gNom.includes('maracumango') || gTipo.includes('granizado') ||
+                                gCat.includes('graniza') || ['tropical','berries','citrus','sin-alcohol','con-alcohol',''].includes(gCat) || !g.categoriaSlug);
+                } else if (filtroCat.includes('empaq')) {
+                    // Si el filtro seleccionado es "empaque", incluir productos relacionados a empaque
+                    coincide = gNom.includes('empaque') || gCat.includes('empaque') || gTipo.includes('empaque') || (g.descripcion || '').toLowerCase().includes('empaque');
+                } else {
+                    // Coincidencia con nombre o descripción
+                    coincide = gNom.includes(filtroCat) || gCat.includes(filtroCat) || catNombre.includes(filtroCat) || (g.descripcion || '').toLowerCase().includes(filtroCat);
+                }
             }
+
+            if (!coincide) return false;
         }
 
         // Filtro búsqueda
@@ -4934,7 +4968,7 @@ async function procesarCobroPos() {
 
             // Abrir modal de éxito
             const modal = document.getElementById('modal-pos-exito-recibo');
-            if (modal) modal.style.display = 'flex';
+            if (modal) modal.classList.add('active');
 
             // Limpiar ticket para la siguiente venta
             limpiarTicketPos();
@@ -5003,7 +5037,10 @@ function renderizarReciboPreview(pedido) {
 
 function cerrarModalPosYReiniciar() {
     const modal = document.getElementById('modal-pos-exito-recibo');
-    if (modal) modal.style.display = 'none';
+    if (modal) {
+        modal.classList.remove('active');
+        modal.style.display = '';
+    }
     limpiarTicketPos();
 }
 
@@ -5248,6 +5285,61 @@ window.eliminarVentaPosAdmin = async function(id, codigo) {
     }
 };
 
+window.vaciarVentasPosHoyAdmin = async function() {
+    const hoy = new Date().toDateString();
+    const ventasHoy = (AdminState.pedidos || []).filter(p => {
+        const esLocal = p.tipoEntrega === 'PRESENCIAL' || p.tipoEntrega === 'LOCAL';
+        if (!esLocal) return false;
+        if (!p.fechaCreacion) return false;
+        return new Date(p.fechaCreacion).toDateString() === hoy && p.estado !== 'CANCELADO';
+    });
+
+    if (ventasHoy.length === 0) {
+        if (window.showToast) window.showToast('No hay ventas registradas hoy para eliminar', 'info');
+        else alert('No hay ventas registradas hoy para eliminar');
+        return;
+    }
+
+    if (!confirm(`¿Estás seguro de vaciar todos los registros de ventas de mostrador de hoy (${ventasHoy.length} ventas)?\n\nEsta acción borrará las ventas permanentemente y restaurará el stock de los productos despachados.`)) {
+        return;
+    }
+
+    try {
+        let eliminados = 0;
+        for (const v of ventasHoy) {
+            try {
+                const res = await fetch(`/api/admin/pedidos/${v.id}`, {
+                    method: 'DELETE',
+                    headers: getAuthHeaders()
+                });
+                if (res.ok) eliminados++;
+            } catch (e) {}
+        }
+
+        const idsEliminados = new Set(ventasHoy.map(v => String(v.id)));
+        AdminState.pedidos = (AdminState.pedidos || []).filter(p => !idsEliminados.has(String(p.id)));
+
+        if (window.showToast) window.showToast(`Se eliminaron ${eliminados} registros de ventas de mostrador 🗑️`, 'success');
+        
+        renderizarHistorialVentasPos();
+        actualizarBadgesNavegacion();
+
+        fetch('/api/admin/granizados', { headers: getAuthHeaders() })
+            .then(r => r.ok ? r.json() : null)
+            .then(g => {
+                if (g) {
+                    AdminState.granizados = g;
+                    renderizarCatalogoPos();
+                    if (AdminState.pestañaActiva === 'catalogo') renderizarTablaGranizados();
+                }
+            })
+            .catch(() => {});
+    } catch (err) {
+        console.error('Error al vaciar ventas de mostrador:', err);
+        alert('Ocurrió un error al vaciar los registros de ventas.');
+    }
+};
+
 window.reimprimirTicketPos = function(pedidoId) {
     if (!pedidoId) return;
     const pedido = (AdminState.pedidos || []).find(p => String(p.id) === String(pedidoId));
@@ -5311,7 +5403,7 @@ function abrirModalArqueoCaja() {
     if (elVas) elVas.textContent = `${totalVasos} unidades`;
 
     const modal = document.getElementById('modal-pos-arqueo-caja');
-    if (modal) modal.style.display = 'flex';
+    if (modal) modal.classList.add('active');
 }
 
 function imprimirReporteArqueo() {
@@ -5430,3 +5522,11 @@ window.cargarServiciosAdmin = cargarServiciosAdmin;
 window.actualizarDatosAdmin = actualizarDatosAdmin;
 window.notificarClienteWhatsApp = notificarClienteWhatsApp;
 window.abrirModalDetallePedido = abrirModalDetallePedido;
+window.cerrarModales = function () {
+    document.querySelectorAll('.modal-overlay').forEach(function (m) {
+        m.classList.remove('active');
+        m.style.display = '';
+    });
+    document.body.classList.remove('cart-open');
+    document.body.classList.remove('modal-open');
+};

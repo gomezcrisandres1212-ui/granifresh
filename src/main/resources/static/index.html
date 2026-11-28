@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700;800&family=Outfit:wght@400;600;700;800;900&display=swap">
-    <link rel="stylesheet" href="/css/granizados.css?v=18.0">
+    <link rel="stylesheet" href="/css/granizados.css?v=20.0">
     <!-- Leaflet Map CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
@@ -1590,27 +1590,34 @@
                     </div>
 
                     <!-- SECCIÓN INFERIOR: HISTORIAL DE VENTAS DEL DÍA EN MOSTRADOR -->
-                    <div class="admin-section-card" style="margin-top:24px;">
-                        <div class="admin-section-header">
+                    <div class="admin-section-card" style="margin-top:24px; padding:22px; background:#0B130E; border:1px solid rgba(0,255,135,0.18); border-radius:18px; box-shadow:0 8px 30px rgba(0,0,0,0.4);">
+                        <div class="admin-section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; margin-bottom:16px;">
                             <div>
-                                <h4 class="admin-section-title">📋 Registro de Ventas en Mostrador Hoy</h4>
-                                <p class="admin-section-subtitle">Ventas despachadas de forma presencial durante la jornada actual.</p>
+                                <h4 class="admin-section-title" style="margin:0 0 4px; font-size:1.18rem; font-weight:800; color:#FFF; display:flex; align-items:center; gap:8px;">
+                                    <span>📋</span> Registro de Ventas en Mostrador Hoy
+                                </h4>
+                                <p class="admin-section-subtitle" style="margin:0; font-size:0.84rem; color:#9CA3AF;">Ventas despachadas de forma presencial durante la jornada actual.</p>
                             </div>
-                            <button type="button" class="btn-admin-action" onclick="cargarPosAdmin()" title="Actualizar">
-                                🔄 Actualizar
-                            </button>
+                            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                                <button type="button" class="btn-admin-action" onclick="cargarPosAdmin()" title="Actualizar lista de ventas" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#F3F4F6; padding:8px 16px; border-radius:10px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                                    🔄 Actualizar
+                                </button>
+                                <button type="button" class="btn-admin-action" onclick="vaciarVentasPosHoyAdmin()" title="Vaciar todos los registros de ventas de hoy" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:#EF4444; padding:8px 16px; border-radius:10px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                                    🗑️ Vaciar Registros de Hoy
+                                </button>
+                            </div>
                         </div>
-                        <div class="admin-table-wrap" style="margin-top:14px; border:1px solid rgba(16,185,129,0.22); border-radius:14px; overflow-x:auto; background:#0E1410;">
-                            <table class="admin-table" style="width:100%; border-collapse:collapse; min-width:820px;">
+                        <div class="admin-table-wrap" style="border:1px solid rgba(0,255,135,0.22); border-radius:14px; overflow-x:auto; background:#070C09;">
+                            <table class="admin-table" style="width:100%; border-collapse:collapse; min-width:880px;">
                                 <thead>
                                     <tr style="background:rgba(0,255,135,0.06); border-bottom:1.5px solid rgba(0,255,135,0.25);">
-                                        <th style="padding:12px 14px; color:#34D399; font-size:0.76rem; letter-spacing:0.5px; text-transform:uppercase;">Hora</th>
-                                        <th style="padding:12px 14px; color:#34D399; font-size:0.76rem; letter-spacing:0.5px; text-transform:uppercase;">Código</th>
-                                        <th style="padding:12px 14px; color:#34D399; font-size:0.76rem; letter-spacing:0.5px; text-transform:uppercase;">Cliente</th>
-                                        <th style="padding:12px 14px; color:#34D399; font-size:0.76rem; letter-spacing:0.5px; text-transform:uppercase;">Granizados Despachados</th>
-                                        <th style="padding:12px 14px; color:#34D399; font-size:0.76rem; letter-spacing:0.5px; text-transform:uppercase; text-align:center;">Método de Pago</th>
-                                        <th style="padding:12px 14px; color:#34D399; font-size:0.76rem; letter-spacing:0.5px; text-transform:uppercase; text-align:right;">Total</th>
-                                        <th style="padding:12px 14px; color:#34D399; font-size:0.76rem; letter-spacing:0.5px; text-transform:uppercase; text-align:center;">Acciones</th>
+                                        <th style="padding:14px 16px; color:#00FF87; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:left;">HORA</th>
+                                        <th style="padding:14px 16px; color:#00FF87; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:left;">CÓDIGO</th>
+                                        <th style="padding:14px 16px; color:#00FF87; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:left;">CLIENTE</th>
+                                        <th style="padding:14px 16px; color:#00FF87; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:left;">GRANIZADOS DESPACHADOS</th>
+                                        <th style="padding:14px 16px; color:#00FF87; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:center;">PAGO</th>
+                                        <th style="padding:14px 16px; color:#00FF87; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:right;">TOTAL</th>
+                                        <th style="padding:14px 16px; color:#00FF87; font-size:0.75rem; letter-spacing:0.8px; text-transform:uppercase; font-weight:800; text-align:center;">ACCIONES</th>
                                     </tr>
                                 </thead>
                                 <tbody id="pos-ventas-hoy-tbody">
@@ -3279,7 +3286,7 @@
     <!-- ==========================================================
      MODAL DETALLE / INSPECCIÓN DE PEDIDO ADMIN (Z-INDEX SUPERIOR)
      ========================================================== -->
-    <div class="modal-overlay" id="modal-detalle-pedido" style="z-index: 9999 !important;">
+    <div class="modal-overlay" id="modal-detalle-pedido">
         <div class="modal-box modal-box-large">
             <div class="modal-header">
                 <h3><span>🛵</span> Ticket de Pedido <b id="modal-ped-codigo" style="color:var(--cy);">GRZ-00000</b>
@@ -3296,7 +3303,7 @@
     <!-- ==========================================================
      MODAL PROMO BIENVENIDA / INCENTIVO REGISTRO GRANIFRESH
      ========================================================== -->
-    <div class="modal-overlay" id="modal-promo-registro" style="z-index: 9998 !important;">
+    <div class="modal-overlay" id="modal-promo-registro">
         <div class="modal-box club-modal-box promo-modal-card"
             style="max-width: 440px; text-align: center; position: relative;">
             <button type="button" class="promo-btn-close" onclick="cerrarPromoRegistro('x')"
@@ -3405,7 +3412,7 @@
     <!-- ==========================================================
      MODAL CLIENTE: CLUB GRANIFRESH & GRANIPOINTS
      ========================================================== -->
-    <div class="modal-overlay" id="modal-graniclub" style="z-index: 9990 !important;">
+    <div class="modal-overlay" id="modal-graniclub">
         <div class="modal-box club-modal-box" style="max-width: 580px; width: 95%; max-height: 90vh; overflow-y: auto;">
             <div class="modal-header">
                 <h3><span>🎁</span> Premios & <b>GraniClub</b></h3>
@@ -3752,7 +3759,7 @@
     <!-- ==========================================================
      MODAL ADMIN: AJUSTAR PUNTOS DE CLIENTE MANUALMENTE
      ========================================================== -->
-    <div class="modal-overlay" id="modal-admin-ajustar-puntos" style="z-index: 9995 !important;">
+    <div class="modal-overlay" id="modal-admin-ajustar-puntos">
         <div class="modal-box" style="max-width: 440px;">
             <div class="modal-header">
                 <h3><span>⚙️</span> Ajustar <b>GraniPoints</b></h3>
@@ -3802,7 +3809,7 @@
     <!-- ==========================================================
      MODAL ADMIN: HISTORIAL DE TRANSACCIONES DE UN CLIENTE
      ========================================================== -->
-    <div class="modal-overlay" id="modal-admin-historial-puntos" style="z-index: 9995 !important;">
+    <div class="modal-overlay" id="modal-admin-historial-puntos">
         <div class="modal-box modal-box-large">
             <div class="modal-header">
                 <h3><span>📜</span> Movimientos de <b id="adm-historial-cliente-nombre"
@@ -3832,7 +3839,7 @@
     <!-- ==========================================================
      MODAL ADMIN: FICHA DEL CLIENTE & MAPA DE UBICACIÓN
      ========================================================== -->
-    <div class="modal-overlay" id="modal-admin-detalle-cliente" style="z-index: 9995 !important;">
+    <div class="modal-overlay" id="modal-admin-detalle-cliente">
         <div class="modal-box modal-box-large" style="max-width: 680px;">
             <div class="modal-header" style="border-bottom:1px solid rgba(52,211,153,0.25);">
                 <h3><span>👤</span> Ficha del Cliente: <b id="adm-det-nombre" style="color:var(--cy);">Cliente</b></h3>
@@ -3947,7 +3954,7 @@
     <!-- ==========================================================
      MODAL COTIZAR SERVICIO & EVENTO CLIENTE
      ========================================================== -->
-    <div class="modal-overlay" id="modal-cotizar-servicio" style="z-index: 9999 !important;">
+    <div class="modal-overlay" id="modal-cotizar-servicio">
         <div class="modal-box" style="max-width: 520px; width: 95%;">
             <div class="modal-header" style="border-bottom: 1px solid rgba(255, 183, 3, 0.2); padding-bottom: 14px;">
                 <div style="display:flex; align-items:center; gap:10px;">
@@ -4021,7 +4028,7 @@
     </div>
 
     <!-- MODAL DE RECIBO / ÉXITO POS -->
-    <div class="modal-overlay" id="modal-pos-exito-recibo" style="z-index: 9999 !important;">
+    <div class="modal-overlay" id="modal-pos-exito-recibo">
         <div class="modal-box" style="max-width: 440px; text-align: center; border-color: rgba(34, 197, 94, 0.5);">
             <div style="font-size: 3rem; margin-bottom: 8px; animation: popResult 0.4s ease;">🎉🥤</div>
             <h3 style="margin: 0 0 6px; font-size: 1.4rem; color: #FFF; font-weight: 800;">¡Venta Registrada!</h3>
@@ -4050,7 +4057,7 @@
     </div>
 
     <!-- MODAL DE ARQUEO / CIERRE DE CAJA DEL DÍA -->
-    <div class="modal-overlay" id="modal-pos-arqueo-caja" style="z-index: 9999 !important;">
+    <div class="modal-overlay" id="modal-pos-arqueo-caja">
         <div class="modal-box" style="max-width: 480px;">
             <div class="modal-header" style="border-bottom: 1px solid rgba(34, 197, 94, 0.3); padding-bottom: 12px;">
                 <div style="display: flex; align-items: center; gap: 10px;">
@@ -4105,8 +4112,8 @@
     </div>
 
     <!-- Scripts de la aplicación -->
-    <script src="/js/granizados.js?v=18.0"></script>
-    <script src="/js/admin.js?v=18.0"></script>
+    <script src="/js/granizados.js?v=20.0"></script>
+    <script src="/js/admin.js?v=20.0"></script>
 </body>
 
 </html>

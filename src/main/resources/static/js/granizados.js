@@ -2658,7 +2658,10 @@
 
   // 15. Modal Helpers
   window.cerrarModales = function () {
-    $$(".modal-overlay").forEach(function (m) { m.classList.remove("active"); });
+    $$(".modal-overlay").forEach(function (m) { 
+      m.classList.remove("active"); 
+      m.style.display = "";
+    });
     document.body.classList.remove("cart-open");
     document.body.classList.remove("modal-open");
   };

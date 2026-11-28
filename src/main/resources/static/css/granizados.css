@@ -1795,7 +1795,7 @@ footer {
 }
 
 /* ==========================================================
-   MODALES (CHECKOUT, ÉXITO, LOGIN, ADMIN)
+   MODALES DEL SISTEMA: JERARQUÍA DE CAPAS (Z-INDEX)
    ========================================================== */
 .modal-overlay {
   position: fixed;
@@ -1803,7 +1803,7 @@ footer {
   background: rgba(2, 12, 7, 0.78);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  z-index: 99999 !important;
+  z-index: 90000 !important;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1815,8 +1815,28 @@ footer {
 }
 
 .modal-overlay.active {
-  opacity: 1;
-  visibility: visible;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+/* Modales del Panel Administrativo (SIEMPRE por encima de .admin-view-container con z-index: 100000) */
+#modal-detalle-pedido,
+#modal-admin-ajustar-puntos,
+#modal-admin-historial-puntos,
+#modal-admin-detalle-cliente,
+#modal-pos-arqueo-caja,
+#modal-pos-exito-recibo,
+#modal-admin-login,
+body.admin-active .modal-overlay,
+body:has(#admin-view.active) .modal-overlay {
+  z-index: 200000 !important;
+}
+
+body.admin-active .modal-overlay.active,
+body:has(#admin-view.active) .modal-overlay.active {
+  z-index: 200000 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
 }
 
 .modal-box {
@@ -4130,7 +4150,7 @@ nav.admin-horizontal-nav-bar {
 
 /* Modal Detalle de Pedido por encima del Admin View */
 .modal-overlay#modal-detalle-pedido {
-  z-index: 9999 !important;
+  z-index: 200000 !important;
 }
 
 /* ==========================================================
