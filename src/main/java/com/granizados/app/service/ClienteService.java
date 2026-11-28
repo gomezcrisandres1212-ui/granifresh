@@ -6,9 +6,11 @@ import com.granizados.app.dto.ClienteRegistroDTO;
 import com.granizados.app.dto.ClienteResponseDTO;
 import com.granizados.app.model.Cliente;
 import com.granizados.app.model.ConfiguracionJuegos;
+import com.granizados.app.model.Granizado;
 import com.granizados.app.model.TransaccionPuntos;
 import com.granizados.app.repository.ClienteRepository;
 import com.granizados.app.repository.ConfiguracionJuegosRepository;
+import com.granizados.app.repository.GranizadoRepository;
 import com.granizados.app.repository.TransaccionPuntosRepository;
 import com.granizados.app.security.JwtService;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -24,17 +27,20 @@ public class ClienteService {
     private final ClienteRepository clienteRepository;
     private final TransaccionPuntosRepository transaccionRepository;
     private final ConfiguracionJuegosRepository configJuegosRepository;
+    private final GranizadoRepository granizadoRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
 
     public ClienteService(ClienteRepository clienteRepository,
                           TransaccionPuntosRepository transaccionRepository,
                           ConfiguracionJuegosRepository configJuegosRepository,
+                          GranizadoRepository granizadoRepository,
                           PasswordEncoder passwordEncoder,
                           JwtService jwtService) {
         this.clienteRepository = clienteRepository;
         this.transaccionRepository = transaccionRepository;
         this.configJuegosRepository = configJuegosRepository;
+        this.granizadoRepository = granizadoRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
     }
@@ -224,6 +230,53 @@ public class ClienteService {
                 .orElseThrow(() -> new RuntimeException("Cliente no encontrado con id: " + clienteId));
         transaccionRepository.deleteByClienteId(clienteId);
         clienteRepository.delete(cliente);
+    }
+
+    public synchronized Map<String, Object> reclamarPremio(String telefono, String granizadoId) {
+        String telLimpio = telefono.replaceAll("[^0-9]", "").trim();
+        Cliente cliente = clienteRepository.findByTelefono(telLimpio)
+                .orElseThrow(() -> new RuntimeException("Cliente no encontrado"));
+
+        Granizado granizado = granizadoRepository.findById(granizadoId)
+                .orElseThrow(() -> new RuntimeException("El producto seleccionado no existe."));
+
+        if (!granizado.isActivo() || !granizado.isEsPremio()) {
+            throw new RuntimeException("Este producto no está disponible como premio en este momento.");
+        }
+
+        if (granizado.getStockDisponible() <= 0) {
+            throw new RuntimeException("Lo sentimos, no hay stock disponible de este premio.");
+        }
+
+        int puntosRequeridos = granizado.getPuntosCanje() > 0 ? granizado.getPuntosCanje() : 100;
+        if (cliente.getGranipoints() < puntosRequeridos) {
+            throw new RuntimeException("Puntos insuficientes. Tienes " + cliente.getGranipoints() + " pts y este premio requiere " + puntosRequeridos + " pts.");
+        }
+
+        // Descontar puntos de la cuenta del cliente
+        cliente.setGranipoints(cliente.getGranipoints() - puntosRequeridos);
+        Cliente guardado = clienteRepository.save(cliente);
+
+        // Registrar transacción de puntos negativa
+        TransaccionPuntos trans = new TransaccionPuntos(
+                guardado.getId(),
+                guardado.getTelefono(),
+                guardado.getNombre(),
+                "CANJE_PREMIO",
+                -puntosRequeridos,
+                guardado.getGranipoints(),
+                "🎁 Premio canjeado: " + granizado.getNombre(),
+                null
+        );
+        transaccionRepository.save(trans);
+
+        return Map.of(
+                "exito", true,
+                "mensaje", "¡Premio " + granizado.getNombre() + " reclamado con éxito!",
+                "saldoPuntos", guardado.getGranipoints(),
+                "puntosCanjeados", puntosRequeridos,
+                "granizado", granizado
+        );
     }
 }
 

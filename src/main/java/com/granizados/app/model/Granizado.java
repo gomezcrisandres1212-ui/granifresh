@@ -30,10 +30,16 @@ public class Granizado {
     private int orden;
     private Map<String, Object> ajusteImagen = new HashMap<>(); // fit: "cover"|"contain", zoom: double, posX: int, posY: int
 
+    // Fidelidad & Recompensas GraniClub (Canje de Producto por Puntos de Stock)
+    private boolean esPremio; // ¿Habilitado como premio canjeable con puntos?
+    private int puntosCanje;  // Cantidad de puntos necesarios para reclamar (ej: 100)
+
     public Granizado() {
         this.activo = true;
         this.destacado = false;
         this.stockDisponible = 99;
+        this.esPremio = false;
+        this.puntosCanje = 100;
     }
 
     public Granizado(String nombre, String descripcion, String categoriaSlug, String tipo,
@@ -114,5 +120,11 @@ public class Granizado {
 
     public Map<String, Object> getAjusteImagen() { return ajusteImagen; }
     public void setAjusteImagen(Map<String, Object> ajusteImagen) { this.ajusteImagen = ajusteImagen; }
+
+    public boolean isEsPremio() { return esPremio; }
+    public void setEsPremio(boolean esPremio) { this.esPremio = esPremio; }
+
+    public int getPuntosCanje() { return puntosCanje; }
+    public void setPuntosCanje(int puntosCanje) { this.puntosCanje = puntosCanje; }
 }
 

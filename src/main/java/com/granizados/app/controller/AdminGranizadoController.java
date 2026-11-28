@@ -58,6 +58,24 @@ public class AdminGranizadoController {
             g.setStockDisponible(datos.getStockDisponible());
             g.setOrden(datos.getOrden());
             g.setAjusteImagen(datos.getAjusteImagen());
+            g.setEsPremio(datos.isEsPremio());
+            g.setPuntosCanje(datos.getPuntosCanje());
+            Granizado actualizado = granizadoRepository.save(g);
+            return ResponseEntity.ok(Map.of("exito", true, "granizado", actualizado));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+    @PatchMapping("/{id}/premio")
+    public ResponseEntity<?> configurarPremio(@PathVariable String id, @RequestBody Map<String, Object> body) {
+        return granizadoRepository.findById(id).map(g -> {
+            if (body.containsKey("esPremio")) {
+                g.setEsPremio(Boolean.parseBoolean(body.get("esPremio").toString()));
+            }
+            if (body.containsKey("puntosCanje")) {
+                try {
+                    g.setPuntosCanje(Integer.parseInt(body.get("puntosCanje").toString()));
+                } catch (NumberFormatException ignored) {}
+            }
             Granizado actualizado = granizadoRepository.save(g);
             return ResponseEntity.ok(Map.of("exito", true, "granizado", actualizado));
         }).orElse(ResponseEntity.notFound().build());

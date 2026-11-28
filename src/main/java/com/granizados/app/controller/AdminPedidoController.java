@@ -27,6 +27,23 @@ public class AdminPedidoController {
         return ResponseEntity.ok(pedidoService.listarTodos());
     }
 
+    @PostMapping("/pos")
+    public ResponseEntity<?> crearVentaPos(@RequestBody Pedido pedido) {
+        try {
+            Pedido venta = pedidoService.crearVentaPos(pedido);
+            return ResponseEntity.ok(Map.of(
+                    "exito", true,
+                    "mensaje", "Venta presencial registrada exitosamente",
+                    "pedido", venta
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "exito", false,
+                    "error", e.getMessage() != null ? e.getMessage() : "Error al registrar la venta en mostrador"
+            ));
+        }
+    }
+
     @PutMapping("/{id}/estado")
     public ResponseEntity<?> cambiarEstado(@PathVariable String id, @RequestBody Map<String, String> payload) {
         String nuevoEstado = payload.get("estado");

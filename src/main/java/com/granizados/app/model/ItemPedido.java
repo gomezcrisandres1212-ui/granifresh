@@ -15,6 +15,8 @@ public class ItemPedido {
     private double costoToppings;
     private String notas;
     private double subtotal;
+    private boolean esPremio;
+    private int puntosCanjeados;
 
     public ItemPedido() {}
 
@@ -64,5 +66,11 @@ public class ItemPedido {
 
     public double getSubtotal() { return subtotal; }
     public void setSubtotal(double subtotal) { this.subtotal = subtotal; }
+
+    public boolean isEsPremio() { return esPremio; }
+    public void setEsPremio(boolean esPremio) { this.esPremio = esPremio; }
+
+    public int getPuntosCanjeados() { return puntosCanjeados; }
+    public void setPuntosCanjeados(int puntosCanjeados) { this.puntosCanjeados = puntosCanjeados; }
 }
 

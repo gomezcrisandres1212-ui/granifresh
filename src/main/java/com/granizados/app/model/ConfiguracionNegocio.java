@@ -2,6 +2,8 @@ package com.granizados.app.model;
 
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
+import java.util.List;
+import java.util.ArrayList;
 
 @Document(collection = "configuracion_negocio")
 public class ConfiguracionNegocio {
@@ -33,6 +35,21 @@ public class ConfiguracionNegocio {
     private String colorGranizado2Izq;
     private String colorGranizado1Der;
     private String colorGranizado2Der;
+    private String imagenHeroPrincipal;
+    private List<String> imagenesHero = new ArrayList<>();
+    private String heroAjusteFit = "cover";
+    private Double heroAjusteZoom = 1.0;
+    private Integer heroAjustePosX = 50;
+    private Integer heroAjustePosY = 50;
+    private String heroAjusteFitMobile = "cover";
+    private Double heroAjusteZoomMobile = 1.0;
+    private Integer heroAjustePosXMobile = 50;
+    private Integer heroAjustePosYMobile = 50;
+    private String badgeHeroExterior1;
+    private String badgeHeroExterior2;
+    private String badgeHero;
+    private String tituloHeroCard;
+    private String subtituloHeroCard;
 
     public ConfiguracionNegocio() {
         this.nombreNegocio = "GRANIFRESH";
@@ -60,6 +77,13 @@ public class ConfiguracionNegocio {
         this.colorGranizado2Izq = "#00E5FF";
         this.colorGranizado1Der = "#FFB703";
         this.colorGranizado2Der = "#FB8500";
+        this.imagenHeroPrincipal = "";
+        this.imagenesHero = new ArrayList<>();
+        this.badgeHeroExterior1 = "✨ 100% Pulpa de Fruta Real";
+        this.badgeHeroExterior2 = "🧊 Textura Frappé -4°C";
+        this.badgeHero = "✨ 100% Fruta Natural Cosechada";
+        this.tituloHeroCard = "Pura Fruta Natural";
+        this.subtituloHeroCard = "Batido artesanal a -4°C con textura frappé glacial";
     }
 
     public String getId() { return id; }
@@ -139,5 +163,50 @@ public class ConfiguracionNegocio {
 
     public String getColorGranizado2Der() { return colorGranizado2Der; }
     public void setColorGranizado2Der(String colorGranizado2Der) { this.colorGranizado2Der = colorGranizado2Der; }
+
+    public String getImagenHeroPrincipal() { return imagenHeroPrincipal; }
+    public void setImagenHeroPrincipal(String imagenHeroPrincipal) { this.imagenHeroPrincipal = imagenHeroPrincipal; }
+
+    public String getBadgeHero() { return badgeHero; }
+    public void setBadgeHero(String badgeHero) { this.badgeHero = badgeHero; }
+
+    public String getTituloHeroCard() { return tituloHeroCard; }
+    public void setTituloHeroCard(String tituloHeroCard) { this.tituloHeroCard = tituloHeroCard; }
+
+    public String getSubtituloHeroCard() { return subtituloHeroCard; }
+    public void setSubtituloHeroCard(String subtituloHeroCard) { this.subtituloHeroCard = subtituloHeroCard; }
+
+    public List<String> getImagenesHero() { return imagenesHero; }
+    public void setImagenesHero(List<String> imagenesHero) { this.imagenesHero = imagenesHero; }
+
+    public String getBadgeHeroExterior1() { return badgeHeroExterior1; }
+    public void setBadgeHeroExterior1(String badgeHeroExterior1) { this.badgeHeroExterior1 = badgeHeroExterior1; }
+
+    public String getBadgeHeroExterior2() { return badgeHeroExterior2; }
+    public void setBadgeHeroExterior2(String badgeHeroExterior2) { this.badgeHeroExterior2 = badgeHeroExterior2; }
+
+    public String getHeroAjusteFit() { return heroAjusteFit; }
+    public void setHeroAjusteFit(String heroAjusteFit) { this.heroAjusteFit = heroAjusteFit; }
+
+    public Double getHeroAjusteZoom() { return heroAjusteZoom; }
+    public void setHeroAjusteZoom(Double heroAjusteZoom) { this.heroAjusteZoom = heroAjusteZoom; }
+
+    public Integer getHeroAjustePosX() { return heroAjustePosX; }
+    public void setHeroAjustePosX(Integer heroAjustePosX) { this.heroAjustePosX = heroAjustePosX; }
+
+    public Integer getHeroAjustePosY() { return heroAjustePosY; }
+    public void setHeroAjustePosY(Integer heroAjustePosY) { this.heroAjustePosY = heroAjustePosY; }
+
+    public String getHeroAjusteFitMobile() { return heroAjusteFitMobile; }
+    public void setHeroAjusteFitMobile(String heroAjusteFitMobile) { this.heroAjusteFitMobile = heroAjusteFitMobile; }
+
+    public Double getHeroAjusteZoomMobile() { return heroAjusteZoomMobile; }
+    public void setHeroAjusteZoomMobile(Double heroAjusteZoomMobile) { this.heroAjusteZoomMobile = heroAjusteZoomMobile; }
+
+    public Integer getHeroAjustePosXMobile() { return heroAjustePosXMobile; }
+    public void setHeroAjustePosXMobile(Integer heroAjustePosXMobile) { this.heroAjustePosXMobile = heroAjustePosXMobile; }
+
+    public Integer getHeroAjustePosYMobile() { return heroAjustePosYMobile; }
+    public void setHeroAjustePosYMobile(Integer heroAjustePosYMobile) { this.heroAjustePosYMobile = heroAjustePosYMobile; }
 }
 

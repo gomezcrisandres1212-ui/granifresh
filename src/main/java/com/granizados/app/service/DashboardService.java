@@ -4,6 +4,7 @@ import com.granizados.app.dto.DashboardResumenDTO;
 import com.granizados.app.model.ItemPedido;
 import com.granizados.app.model.Pedido;
 import com.granizados.app.repository.PedidoRepository;
+import com.granizados.app.repository.SolicitudServicioRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -17,9 +18,11 @@ import java.util.Map;
 public class DashboardService {
 
     private final PedidoRepository pedidoRepository;
+    private final SolicitudServicioRepository solicitudServicioRepository;
 
-    public DashboardService(PedidoRepository pedidoRepository) {
+    public DashboardService(PedidoRepository pedidoRepository, SolicitudServicioRepository solicitudServicioRepository) {
         this.pedidoRepository = pedidoRepository;
+        this.solicitudServicioRepository = solicitudServicioRepository;
     }
 
     public DashboardResumenDTO obtenerResumen() {
@@ -34,6 +37,14 @@ public class DashboardService {
         double ventasMes = 0.0;
         double subtotalProductos = 0.0;
         double totalEnvios = 0.0;
+        double ventasHoyLocal = 0.0;
+        double ventasHoyDomicilio = 0.0;
+        long pedidosHoyLocal = 0;
+        long pedidosHoyDomicilio = 0;
+        double cajaHoyEfectivo = 0.0;
+        double cajaHoyDigital = 0.0;
+        double ventasTotalesLocal = 0.0;
+        double ventasTotalesDomicilio = 0.0;
         long pedidosHoy = 0;
         long pendientes = 0;
         long enPreparacion = 0;
@@ -67,6 +78,14 @@ public class DashboardService {
                 subtotalProductos += p.getSubtotal();
                 totalEnvios += p.getCostoEnvio();
 
+                String tipoEntrega = p.getTipoEntrega() != null ? p.getTipoEntrega().toUpperCase() : "DOMICILIO";
+                boolean esLocal = "PRESENCIAL".equals(tipoEntrega) || "LOCAL".equals(tipoEntrega);
+                if (esLocal) {
+                    ventasTotalesLocal += p.getTotal();
+                } else {
+                    ventasTotalesDomicilio += p.getTotal();
+                }
+
                 // Registro por método de pago
                 String metodo = p.getMetodoPago() != null && !p.getMetodoPago().isBlank() 
                         ? p.getMetodoPago().toUpperCase() : "NEQUI";
@@ -79,6 +98,18 @@ public class DashboardService {
                     if (hoy.equals(fechaPedido)) {
                         ventasHoy += p.getTotal();
                         pedidosHoy++;
+                        if (esLocal) {
+                            ventasHoyLocal += p.getTotal();
+                            pedidosHoyLocal++;
+                            if (metodo.contains("EFECTIVO")) {
+                                cajaHoyEfectivo += p.getTotal();
+                            } else {
+                                cajaHoyDigital += p.getTotal();
+                            }
+                        } else {
+                            ventasHoyDomicilio += p.getTotal();
+                            pedidosHoyDomicilio++;
+                        }
                     }
                     if (!fechaPedido.isBefore(inicioSemana) && !fechaPedido.isAfter(hoy)) {
                         ventasSemana += p.getTotal();
@@ -132,6 +163,14 @@ public class DashboardService {
         dto.setSubtotalProductos(subtotalProductos);
         dto.setTotalEnvios(totalEnvios);
         dto.setPedidosHoy(pedidosHoy);
+        dto.setVentasHoyLocal(ventasHoyLocal);
+        dto.setVentasHoyDomicilio(ventasHoyDomicilio);
+        dto.setPedidosHoyLocal(pedidosHoyLocal);
+        dto.setPedidosHoyDomicilio(pedidosHoyDomicilio);
+        dto.setCajaHoyEfectivo(cajaHoyEfectivo);
+        dto.setCajaHoyDigital(cajaHoyDigital);
+        dto.setVentasTotalesLocal(ventasTotalesLocal);
+        dto.setVentasTotalesDomicilio(ventasTotalesDomicilio);
         dto.setPedidosPendientes(pendientes);
         dto.setPedidosEnPreparacion(enPreparacion);
         dto.setPedidosEnCamino(enCamino);
@@ -141,6 +180,11 @@ public class DashboardService {
         dto.setIngresosPorMetodo(ingresosPorMetodo);
         dto.setPedidosPorMetodo(pedidosPorMetodo);
         dto.setVentasUltimos7Dias(ultimos7Dias);
+
+        try {
+            dto.setTotalSolicitudesServicios(solicitudServicioRepository.count());
+            dto.setSolicitudesServiciosPendientes(solicitudServicioRepository.countByEstado("PENDIENTE"));
+        } catch (Exception ignored) {}
 
         return dto;
     }

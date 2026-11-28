@@ -171,5 +171,26 @@ public class ClienteController {
         }
         return ResponseEntity.ok(res);
     }
+
+    // ==========================================
+    // CANJE DE PREMIOS POR PUNTOS DE STOCK
+    // ==========================================
+    @PostMapping("/reclamar-premio")
+    public ResponseEntity<?> reclamarPremio(@RequestBody Map<String, String> body) {
+        String telefono = obtenerTelefonoAutenticado();
+        if (telefono == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Debes iniciar sesión para reclamar un premio."));
+        }
+        String granizadoId = body.get("granizadoId");
+        if (granizadoId == null || granizadoId.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "El ID del premio es requerido."));
+        }
+        try {
+            Map<String, Object> resultado = clienteService.reclamarPremio(telefono, granizadoId);
+            return ResponseEntity.ok(resultado);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
 }
 

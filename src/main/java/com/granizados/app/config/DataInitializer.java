@@ -34,6 +34,7 @@ public class DataInitializer {
             BannerRepository bannerRepo,
             ConfiguracionNegocioRepository configRepo,
             PedidoRepository pedidoRepo,
+            ServicioRepository servicioRepo,
             PasswordEncoder passwordEncoder) {
 
         return args -> {
@@ -77,19 +78,6 @@ public class DataInitializer {
             List<String> demoPedidos = List.of("GRZ-10482", "GRZ-10483", "GRZ-10475");
             for (String cod : demoPedidos) {
                 pedidoRepo.findByCodigoPedido(cod).ifPresent(pedidoRepo::delete);
-            }
-
-            categoriaRepo.findBySlug("berries").ifPresent(c -> {
-                boolean hasProds = granizadoRepo.findAll().stream().anyMatch(g -> "berries".equalsIgnoreCase(g.getCategoriaSlug()));
-                if (!hasProds) categoriaRepo.delete(c);
-            });
-            categoriaRepo.findBySlug("citrus").ifPresent(c -> {
-                boolean hasProds = granizadoRepo.findAll().stream().anyMatch(g -> "citrus".equalsIgnoreCase(g.getCategoriaSlug()));
-                if (!hasProds) categoriaRepo.delete(c);
-            });
-
-            if (categoriaRepo.count() == 0) {
-                categoriaRepo.save(new Categoria("tropical", "🥭 Tropicales", "Frutas tropicales", "sun", 1));
             }
 
             if (!seedDemoData) {
@@ -292,6 +280,45 @@ public class DataInitializer {
                 pedidoRepo.save(p3);
 
                 log.info("-> Pedidos de demostración para Dashboard creados exitosamente.");
+            }
+
+            // Inicializar Servicios para Eventos iniciales si no existen
+            if (servicioRepo.count() == 0) {
+                Servicio s1 = new Servicio(
+                        "Alquiler de Máquina Granizadora Profesional",
+                        "Máquinas granizadoras dobles y triples de alta potencia. Perfectas para mantener el frappé a -4°C constante durante todo tu evento.",
+                        "/img/granifresh-logo.jpg",
+                        List.of(
+                                "Máquina granizadora doble o triple de alto rendimiento",
+                                "Textura frappé glacial a -4°C garantizada durante todo el evento",
+                                "Mezclas listas con pulpa 100% fruta natural (sabores a tu elección)",
+                                "Vasos térmicos, pitillos especiales y servilletas incluidas",
+                                "Transporte, instalación profesional y capacitación de uso en el sitio"
+                        ),
+                        180000.0,
+                        "Desde $180.000 COP",
+                        1
+                );
+                servicioRepo.save(s1);
+
+                Servicio s2 = new Servicio(
+                        "Barra Glacial & Catering en Vivo para Fiestas",
+                        "Estación móvil completa con bartender y atención en vivo para tus invitados. Una experiencia refrescante e inolvidable con fruta real.",
+                        "/img/granifresh-logo.jpg",
+                        List.of(
+                                "Barra móvil de granizados atendida por personal Granifresh en el evento",
+                                "Granizados ilimitados con fruta fresca durante las horas contratadas",
+                                "Estación de escarchados artesanales: chamoy, tajín, néctares y sal marina",
+                                "Barra de toppings frutales: mango verde picado, fresas campesinas y gomitas",
+                                "Ideal para bodas, cumpleaños infantiles, ferias y eventos empresariales"
+                        ),
+                        350000.0,
+                        "Cotización a Medida",
+                        2
+                );
+                servicioRepo.save(s2);
+
+                log.info("-> Servicios iniciales para eventos creados con éxito.");
             }
 
             log.info("--- DATOS FROST GLACIAL INICIALIZADOS CORRECTAMENTE ---");

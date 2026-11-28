@@ -54,6 +54,21 @@ public class AdminConfigController {
         if (datos.getColorGranizado2Izq() != null) config.setColorGranizado2Izq(datos.getColorGranizado2Izq());
         if (datos.getColorGranizado1Der() != null) config.setColorGranizado1Der(datos.getColorGranizado1Der());
         if (datos.getColorGranizado2Der() != null) config.setColorGranizado2Der(datos.getColorGranizado2Der());
+        if (datos.getImagenHeroPrincipal() != null) config.setImagenHeroPrincipal(datos.getImagenHeroPrincipal());
+        if (datos.getImagenesHero() != null) config.setImagenesHero(datos.getImagenesHero());
+        if (datos.getHeroAjusteFit() != null) config.setHeroAjusteFit(datos.getHeroAjusteFit());
+        if (datos.getHeroAjusteZoom() != null) config.setHeroAjusteZoom(datos.getHeroAjusteZoom());
+        if (datos.getHeroAjustePosX() != null) config.setHeroAjustePosX(datos.getHeroAjustePosX());
+        if (datos.getHeroAjustePosY() != null) config.setHeroAjustePosY(datos.getHeroAjustePosY());
+        if (datos.getHeroAjusteFitMobile() != null) config.setHeroAjusteFitMobile(datos.getHeroAjusteFitMobile());
+        if (datos.getHeroAjusteZoomMobile() != null) config.setHeroAjusteZoomMobile(datos.getHeroAjusteZoomMobile());
+        if (datos.getHeroAjustePosXMobile() != null) config.setHeroAjustePosXMobile(datos.getHeroAjustePosXMobile());
+        if (datos.getHeroAjustePosYMobile() != null) config.setHeroAjustePosYMobile(datos.getHeroAjustePosYMobile());
+        if (datos.getBadgeHeroExterior1() != null) config.setBadgeHeroExterior1(datos.getBadgeHeroExterior1());
+        if (datos.getBadgeHeroExterior2() != null) config.setBadgeHeroExterior2(datos.getBadgeHeroExterior2());
+        if (datos.getBadgeHero() != null) config.setBadgeHero(datos.getBadgeHero());
+        if (datos.getTituloHeroCard() != null) config.setTituloHeroCard(datos.getTituloHeroCard());
+        if (datos.getSubtituloHeroCard() != null) config.setSubtituloHeroCard(datos.getSubtituloHeroCard());
 
         ConfiguracionNegocio guardado = configRepository.save(config);
         return ResponseEntity.ok(Map.of("exito", true, "configuracion", guardado));

@@ -13,7 +13,206 @@
     return "$" + Number(n).toLocaleString("es-CO");
   };
 
-  // 1. Aplicación de Colores de Marca al Trío de Granizados Hero (desde Configuración del Negocio)
+  // 1. Carrusel Interactivo & Dinámico en la Tarjeta Hero (Imagen 100% limpia sin sombras oscurecedoras)
+  var heroCarouselState = {
+    images: ["/img/granifresh-logo.jpg"],
+    currentIndex: 0,
+    timer: null,
+    isPaused: false,
+    ajuste: { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 }
+  };
+
+  function renderizarHeroCarouselSlides() {
+    var track = document.getElementById("hero-slider-track");
+    var dotsContainer = document.getElementById("hero-carousel-dots");
+    var prevBtn = document.getElementById("hero-carousel-prev");
+    var nextBtn = document.getElementById("hero-carousel-next");
+    var card = document.getElementById("hero-carousel-card");
+    var wrap = document.getElementById("hero-carousel-wrap") || (card ? card.parentElement : null);
+    var bottomNav = document.getElementById("hero-carousel-bottom-nav");
+    if (!track) return;
+
+    var imgs = heroCarouselState.images;
+    if (!imgs || imgs.length === 0) imgs = ["/img/granifresh-logo.jpg"];
+    var hasMultiple = imgs.length > 1;
+
+    // Actualizar clase del contenedor para controlar cursores y controles
+    if (card) {
+      if (hasMultiple) {
+        card.classList.add("has-multiple");
+      } else {
+        card.classList.remove("has-multiple");
+      }
+    }
+    if (wrap) {
+      if (hasMultiple) {
+        wrap.classList.add("has-multiple");
+      } else {
+        wrap.classList.remove("has-multiple");
+      }
+    }
+    if (bottomNav) {
+      bottomNav.style.display = hasMultiple ? "flex" : "none";
+    }
+
+    var aj = heroCarouselState.ajuste || { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 };
+    var imgStyle = 'object-fit:' + aj.fit + ';object-position:' + aj.posX + '% ' + aj.posY + '%;transform:scale(' + aj.zoom + ') translateZ(0);';
+
+    track.innerHTML = imgs.map(function (src, i) {
+      return (
+        '<div class="hero-slide' + (i === heroCarouselState.currentIndex ? " active" : "") + '" data-idx="' + i + '">' +
+          '<img src="' + src + '" alt="Granifresh Portada ' + (i + 1) + '" class="hero-slide-img" style="' + imgStyle + '" />' +
+        '</div>'
+      );
+    }).join("");
+
+    if (dotsContainer) {
+      if (hasMultiple) {
+        dotsContainer.style.display = "flex";
+        dotsContainer.innerHTML = imgs.map(function (_, i) {
+          return '<span class="hero-carousel-dot' + (i === heroCarouselState.currentIndex ? " active" : "") + '" data-goto="' + i + '"></span>';
+        }).join("");
+      } else {
+        dotsContainer.style.display = "none";
+        dotsContainer.innerHTML = "";
+      }
+    }
+
+    if (prevBtn && nextBtn) {
+      var displayFlechas = hasMultiple ? "flex" : "none";
+      prevBtn.style.display = displayFlechas;
+      nextBtn.style.display = displayFlechas;
+    }
+  }
+
+  function heroIrASlide(index) {
+    var imgs = heroCarouselState.images;
+    if (!imgs || imgs.length === 0) return;
+    var total = imgs.length;
+    heroCarouselState.currentIndex = (index + total) % total;
+
+    var slides = document.querySelectorAll("#hero-slider-track .hero-slide");
+    slides.forEach(function (sl, i) {
+      if (i === heroCarouselState.currentIndex) {
+        sl.classList.add("active");
+      } else {
+        sl.classList.remove("active");
+      }
+    });
+
+    var dots = document.querySelectorAll("#hero-carousel-dots .hero-carousel-dot");
+    dots.forEach(function (dt, i) {
+      if (i === heroCarouselState.currentIndex) {
+        dt.classList.add("active");
+      } else {
+        dt.classList.remove("active");
+      }
+    });
+  }
+
+  function heroSiguienteSlide() {
+    heroIrASlide(heroCarouselState.currentIndex + 1);
+  }
+
+  function heroAnteriorSlide() {
+    heroIrASlide(heroCarouselState.currentIndex - 1);
+  }
+
+  function iniciarRotacionHero() {
+    if (heroCarouselState.timer) clearInterval(heroCarouselState.timer);
+    if (!heroCarouselState.images || heroCarouselState.images.length <= 1) return;
+
+    heroCarouselState.timer = setInterval(function () {
+      if (!heroCarouselState.isPaused) {
+        heroSiguienteSlide();
+      }
+    }, 4500);
+  }
+
+  function initHeroCarouselEvents() {
+    var card = document.getElementById("hero-carousel-card");
+    var prevBtn = document.getElementById("hero-carousel-prev");
+    var nextBtn = document.getElementById("hero-carousel-next");
+    var dotsContainer = document.getElementById("hero-carousel-dots");
+
+    if (prevBtn) {
+      prevBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        heroAnteriorSlide();
+      });
+    }
+
+    if (nextBtn) {
+      nextBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        heroSiguienteSlide();
+      });
+    }
+
+    if (dotsContainer) {
+      dotsContainer.addEventListener("click", function (e) {
+        var dot = e.target.closest(".hero-carousel-dot");
+        if (dot && dot.dataset.goto !== undefined) {
+          e.stopPropagation();
+          heroIrASlide(parseInt(dot.dataset.goto, 10));
+        }
+      });
+    }
+
+    if (card) {
+      card.addEventListener("click", function (e) {
+        // Al tocar la tarjeta pasa suavemente a la siguiente foto solo si hay más de 1 imagen
+        if (heroCarouselState.images && heroCarouselState.images.length > 1) {
+          if (!e.target.closest(".hero-carousel-btn") && !e.target.closest(".hero-carousel-dots")) {
+            heroSiguienteSlide();
+          }
+        }
+      });
+      card.addEventListener("mouseenter", function () {
+        heroCarouselState.isPaused = true;
+      });
+      card.addEventListener("mouseleave", function () {
+        heroCarouselState.isPaused = false;
+      });
+    }
+  }
+
+  function actualizarHeroCarousel(cfg) {
+    if (!cfg) return;
+
+    var imgs = [];
+    if (Array.isArray(cfg.imagenesHero) && cfg.imagenesHero.length > 0) {
+      imgs = cfg.imagenesHero;
+    } else if (cfg.imagenHeroPrincipal && cfg.imagenHeroPrincipal.trim()) {
+      imgs = [cfg.imagenHeroPrincipal.trim()];
+    } else {
+      imgs = ["/img/granifresh-logo.jpg"];
+    }
+
+    heroCarouselState.images = imgs;
+    heroCarouselState.currentIndex = 0;
+    var isMobileHero = (window.innerWidth <= 768) || (window.matchMedia && window.matchMedia("(max-width: 768px)").matches);
+    var fitHero = isMobileHero && cfg.heroAjusteFitMobile ? cfg.heroAjusteFitMobile : (cfg.heroAjusteFit || 'cover');
+    var zoomHero = isMobileHero && cfg.heroAjusteZoomMobile !== undefined && cfg.heroAjusteZoomMobile !== null ? cfg.heroAjusteZoomMobile : (cfg.heroAjusteZoom !== undefined ? cfg.heroAjusteZoom : 1.0);
+    var posXHero = isMobileHero && cfg.heroAjustePosXMobile !== undefined && cfg.heroAjustePosXMobile !== null ? cfg.heroAjustePosXMobile : (cfg.heroAjustePosX !== undefined ? cfg.heroAjustePosX : 50);
+    var posYHero = isMobileHero && cfg.heroAjustePosYMobile !== undefined && cfg.heroAjustePosYMobile !== null ? cfg.heroAjustePosYMobile : (cfg.heroAjustePosY !== undefined ? cfg.heroAjustePosY : 50);
+
+    heroCarouselState.ajuste = {
+      fit: fitHero,
+      zoom: zoomHero,
+      posX: posXHero,
+      posY: posYHero
+    };
+    renderizarHeroCarouselSlides();
+    iniciarRotacionHero();
+  }
+  function actualizarHeroCard(cfg) {
+    return actualizarHeroCarousel(cfg);
+  }
+  window.actualizarHeroCarousel = actualizarHeroCarousel;
+  window.actualizarHeroCard = actualizarHeroCard;
+
+  // Compatibilidad: Colores de Fondo del Hero
   function aplicarColoresGranizadoHero(c1, c2, c1Izq, c2Izq, c1Der, c2Der) {
     var col1 = c1 || "#E11D48";
     var col2 = c2 || "#FF007F";
@@ -22,23 +221,18 @@
     var col1Der = c1Der || "#FFB703";
     var col2Der = c2Der || "#FB8500";
     if (R) {
-      // Vaso Central
       R.style.setProperty("--t1", col1);
       R.style.setProperty("--t2", col1);
       R.style.setProperty("--t3", col1);
       R.style.setProperty("--t4", col2);
       R.style.setProperty("--t5", col2);
       R.style.setProperty("--t6", col2);
-
-      // Vaso Izquierdo
       R.style.setProperty("--t1-izq", col1Izq);
       R.style.setProperty("--t2-izq", col1Izq);
       R.style.setProperty("--t3-izq", col1Izq);
       R.style.setProperty("--t4-izq", col2Izq);
       R.style.setProperty("--t5-izq", col2Izq);
       R.style.setProperty("--t6-izq", col2Izq);
-
-      // Vaso Derecho
       R.style.setProperty("--t1-der", col1Der);
       R.style.setProperty("--t2-der", col1Der);
       R.style.setProperty("--t3-der", col1Der);
@@ -49,10 +243,18 @@
   }
   window.aplicarColoresGranizadoHero = aplicarColoresGranizadoHero;
 
-  // 2. Extraer emoji frutal representativo según sabor o nombre
-  function getFlavorEmoji(nombre, tipo) {
+  // 2. Extraer emoji representativo según sabor, categoría o nombre
+  function getFlavorEmoji(nombre, tipo, categoriaSlug) {
     var str = (nombre || "").toLowerCase();
+    var cat = (categoriaSlug || "").toLowerCase();
     if (tipo === "COMBO") return "📦";
+    if (str.includes("waffle") || cat.includes("waffle")) return "🧇";
+    if (str.includes("snack") || str.includes("papa") || str.includes("crispeta") || str.includes("nacho") || cat.includes("snack")) return "🍿";
+    if (str.includes("helad") || str.includes("paleta") || cat.includes("helad")) return "🍦";
+    if (str.includes("cafe") || str.includes("café") || str.includes("capuchino") || cat.includes("bebida") || cat.includes("cafe")) return "☕";
+    if (str.includes("torta") || str.includes("postre") || str.includes("brownie") || cat.includes("postre")) return "🍰";
+    if (str.includes("hamburg") || str.includes("perro") || str.includes("sandwich") || cat.includes("comida")) return "🍔";
+    if (str.includes("galleta") || str.includes("cookie")) return "🍪";
     if (str.includes("menta") || str.includes("hierbabuena")) return "🌿";
     if (str.includes("limon") || str.includes("lima")) return "🍋";
     if (str.includes("lulo")) return "🍈";
@@ -81,43 +283,69 @@
     return "tropical"; // mango, maracuya, piña, coco, etc.
   }
 
-  // 4. Ilustración SVG de respaldo o Foto real
-  function vis(x) {
-    if (x.img && x.img.trim() !== "") {
-      var aj = x.ajusteImagen || {};
-      var fit = aj.fit || "cover";
-      var zoom = aj.zoom !== undefined && aj.zoom !== null ? aj.zoom : 1.0;
-      var posX = aj.posX !== undefined && aj.posX !== null ? aj.posX : 50;
-      var posY = aj.posY !== undefined && aj.posY !== null ? aj.posY : 50;
-      var imgStyle = "object-fit:" + fit + "; object-position:" + posX + "% " + posY + "%; transform:scale(" + zoom + ") translateZ(0);";
-      return '<img class="pic" src="' + x.img + '" alt="' + x.n + '" style="' + imgStyle + '" loading="lazy" onerror="this.style.display=\'none\'; if(this.nextElementSibling) this.nextElementSibling.style.display=\'block\';">' +
-        '<div class="cupw" style="display:none;"><span class="top">' + x.e + '</span><span class="str"></span><div class="cup"></div></div>';
+  // 4. Determinar ajuste de encuadre según dispositivo (Desktop vs Móvil)
+  function getAjusteImagenActivo(aj) {
+    if (!aj) return { fit: "cover", zoom: 1.0, posX: 50, posY: 50 };
+    var isMobile = (window.innerWidth <= 768) || (window.matchMedia && window.matchMedia("(max-width: 768px)").matches);
+    if (isMobile && aj.mobile) {
+      return {
+        fit: aj.mobile.fit || aj.fit || "cover",
+        zoom: (aj.mobile.zoom !== undefined && aj.mobile.zoom !== null) ? aj.mobile.zoom : (aj.zoom !== undefined && aj.zoom !== null ? aj.zoom : 1.0),
+        posX: (aj.mobile.posX !== undefined && aj.mobile.posX !== null) ? aj.mobile.posX : (aj.posX !== undefined && aj.posX !== null ? aj.posX : 50),
+        posY: (aj.mobile.posY !== undefined && aj.mobile.posY !== null) ? aj.mobile.posY : (aj.posY !== undefined && aj.posY !== null ? aj.posY : 50)
+      };
     }
-    return '<div class="cupw"><span class="top">' + x.e + '</span><span class="str"></span><div class="cup"></div></div>';
+    if (!isMobile && aj.desktop) {
+      return {
+        fit: aj.desktop.fit || aj.fit || "cover",
+        zoom: (aj.desktop.zoom !== undefined && aj.desktop.zoom !== null) ? aj.desktop.zoom : (aj.zoom !== undefined && aj.zoom !== null ? aj.zoom : 1.0),
+        posX: (aj.desktop.posX !== undefined && aj.desktop.posX !== null) ? aj.desktop.posX : (aj.posX !== undefined && aj.posX !== null ? aj.posX : 50),
+        posY: (aj.desktop.posY !== undefined && aj.desktop.posY !== null) ? aj.desktop.posY : (aj.posY !== undefined && aj.posY !== null ? aj.posY : 50)
+      };
+    }
+    return {
+      fit: aj.fit || "cover",
+      zoom: (aj.zoom !== undefined && aj.zoom !== null) ? aj.zoom : 1.0,
+      posX: (aj.posX !== undefined && aj.posX !== null) ? aj.posX : 50,
+      posY: (aj.posY !== undefined && aj.posY !== null) ? aj.posY : 50
+    };
   }
 
-  // Estructuras de datos conectadas a la API
+  // 5. Foto real con encuadre calibrado o logotipo de respaldo (Sin vasos ficticios ni emojis flotantes)
+  function vis(x) {
+    var imgSrc = (x.img && x.img.trim() !== "") ? x.img : "/img/granifresh-logo.jpg";
+    var config = getAjusteImagenActivo(x.ajusteImagen);
+    var imgStyle = "object-fit:" + config.fit + "; object-position:" + config.posX + "% " + config.posY + "%; transform:scale(" + config.zoom + ") translateZ(0);";
+    return '<img class="pic" src="' + imgSrc + '" alt="' + (x.n || "Granizado") + '" style="' + imgStyle + '" loading="lazy" onerror="this.onerror=null; this.src=\'/img/granifresh-logo.jpg\';">';
+  }
+
+  // Estructuras de datos conectadas a la API con hidratación limpia (Sin datos ficticios predeterminados)
   var P = [];
   var rawCatalog = {
     granizados: [],
+    categorias: [],
     configuracion: {
       costoEnvioBase: 5000,
       whatsappPedidos: "573013557467"
     }
   };
+  var catalogoCargadoRemoto = false;
   var cart = [];
 
   // Función global para refrescar el enlace del Botón Flotante de WhatsApp
-  window.actualizarBotonFlotanteWhatsapp = function (numero) {
+  function actualizarBotonFlotanteWhatsapp(numero) {
     var btn = $("#btn-whatsapp-flotante");
-    if (!btn) return;
     var num = numero || (rawCatalog.configuracion && (rawCatalog.configuracion.whatsappPedidos || rawCatalog.configuracion.whatsappNegocio)) || "573013557467";
     num = String(num).replace(/\D/g, "");
     if (num.length === 10) num = "57" + num;
     if (!num) num = "573013557467";
     var msg = encodeURIComponent("¡Hola Granifresh! 🥤 Quiero consultar sobre los granizados 100% fruta natural y hacer un pedido");
-    btn.href = "https://wa.me/" + num + "?text=" + msg;
-  };
+    if (btn) btn.href = "https://wa.me/" + num + "?text=" + msg;
+
+    var drawerWsp = document.getElementById("drawer-whatsapp-btn");
+    if (drawerWsp) drawerWsp.href = "https://wa.me/" + num + "?text=" + msg;
+  }
+  window.actualizarBotonFlotanteWhatsapp = actualizarBotonFlotanteWhatsapp;
 
   // ==========================================================
   // SECCIÓN "NOSOTROS": REDES SOCIALES & MAPA GOOGLE MAPS CON LOGO
@@ -142,24 +370,28 @@
     });
   }
 
-  window.renderizarSeccionNosotros = function (config) {
-    if (!config) return;
+  function renderizarSeccionNosotros(config) {
+    config = config || {};
 
     // 1. Redes Sociales
     var igBtn = $("#btn-social-instagram");
     var igUser = $("#nosotros-instagram-user");
-    if (igBtn) {
+    var drawerIg = document.getElementById("drawer-instagram-link");
+    if (igBtn || drawerIg) {
       var igUrl = config.instagramUrl || "https://instagram.com/granifresh";
-      igBtn.href = igUrl;
+      if (igBtn) igBtn.href = igUrl;
+      if (drawerIg) drawerIg.href = igUrl;
       var cleanIg = igUrl.replace(/\/$/, "").split("/").pop();
       if (igUser) igUser.textContent = cleanIg ? "@" + cleanIg : "@granifresh";
     }
 
     var fbBtn = $("#btn-social-facebook");
     var fbUser = $("#nosotros-facebook-user");
-    if (fbBtn) {
+    var drawerFb = document.getElementById("drawer-facebook-link");
+    if (fbBtn || drawerFb) {
       var fbUrl = config.facebookUrl || "https://facebook.com/granifresh";
-      fbBtn.href = fbUrl;
+      if (fbBtn) fbBtn.href = fbUrl;
+      if (drawerFb) drawerFb.href = fbUrl;
       if (fbUser) fbUser.textContent = config.nombreNegocio || "Granifresh Oficial";
     }
 
@@ -250,7 +482,8 @@
     setTimeout(function () {
       if (publicNosotrosMap) publicNosotrosMap.invalidateSize();
     }, 400);
-  };
+  }
+  window.renderizarSeccionNosotros = renderizarSeccionNosotros;
 
   function info(c) {
     var y = P[+c.dataset.i];
@@ -325,105 +558,389 @@
     upd();
   };
 
-  // Carga inicial del catálogo desde Spring Boot
-  async function cargarCatalogo() {
-    try {
-      var res = await fetch("/api/public/catalogo");
-      if (!res.ok) throw new Error("Error HTTP " + res.status);
-      var data = await res.json();
-      rawCatalog = data;
+  // Carga y procesamiento del catálogo desde Spring Boot con fallback
+  function procesarDatosCatalogo(data) {
+    if (!data) return;
+    rawCatalog = data;
+    var items = data.granizados || [];
 
-      var items = data.granizados || [];
+    // Filtrar y omitir combos y productos inactivos (cero alcohol en la tienda)
+    var reg = items.filter(function (g) {
+      return g.tipo !== "COMBO" && g.activo !== false;
+    });
 
-      // Filtrar y omitir combos y cualquier ítem residual con alcohol
-      var reg = items.filter(function (g) {
-        return g.tipo !== "COMBO" && g.activo && g.tipo !== "CON_ALCOHOL";
-      });
+    // Mapear productos a P directamente desde la base de datos
+    P = reg.map(function (g) {
+      var precios = g.preciosPorTamano && Object.keys(g.preciosPorTamano).length > 0
+        ? g.preciosPorTamano
+        : { "12oz": g.precioBase, "16oz": g.precioBase + 3500, "24oz": g.precioBase + 7000 };
+      var sizes = Object.keys(precios);
+      var priceList = Object.values(precios);
+      var fruitCat = getFruitCategory(g.nombre, g.categoriaSlug);
 
-      // Mapear Granizados Frutales a P directamente desde la base de datos
-      P = reg.map(function (g) {
-        var precios = g.preciosPorTamano && Object.keys(g.preciosPorTamano).length > 0
-          ? g.preciosPorTamano
-          : { "12oz": g.precioBase, "16oz": g.precioBase + 3500, "24oz": g.precioBase + 7000 };
-        var sizes = Object.keys(precios);
-        var priceList = Object.values(precios);
-        var fruitCat = getFruitCategory(g.nombre, g.categoriaSlug);
+      return {
+        id: g.id,
+        n: g.nombre,
+        d: g.descripcion,
+        p: priceList[0] || g.precioBase,
+        a: "100% NATURAL",
+        t: (g.insignia && g.insignia.trim()) ? g.insignia.trim() : "",
+        c: g.coloresGradiente && g.coloresGradiente.length >= 2
+          ? g.coloresGradiente
+          : (fruitCat === "berries" ? ["#FF1E56", "#8A1C58"] : (fruitCat === "citrus" ? ["#10B981", "#34D399"] : ["#FFB703", "#FB8500"])),
+        e: getFlavorEmoji(g.nombre, g.tipo, g.categoriaSlug),
+        k: fruitCat,
+        img: g.imagenUrl || "",
+        ajusteImagen: g.ajusteImagen || null,
+        sizes: sizes,
+        priceList: priceList
+      };
+    });
 
-        return {
-          id: g.id,
-          n: g.nombre,
-          d: g.descripcion,
-          p: priceList[0] || g.precioBase,
-          a: "0.0% FRUTA PURA",
-          t: (g.insignia && g.insignia.trim()) ? g.insignia.trim() : "",
-          c: g.coloresGradiente && g.coloresGradiente.length >= 2
-            ? g.coloresGradiente
-            : (fruitCat === "berries" ? ["#FF1E56", "#8A1C58"] : (fruitCat === "citrus" ? ["#10B981", "#34D399"] : ["#FFB703", "#FB8500"])),
-          e: getFlavorEmoji(g.nombre, g.tipo),
-          k: fruitCat,
-          img: g.imagenUrl || "",
-          ajusteImagen: g.ajusteImagen || null,
-          sizes: sizes,
-          priceList: priceList
-        };
-      });
+    renderCatalog();
 
-      renderCatalog();
-
-      // Renderizar dinámicamente los botones de categorías de clientes si vienen en el catálogo
-      if (Array.isArray(data.categorias) && data.categorias.length > 0) {
-        var fltEl = $("#flt");
-        if (fltEl) {
-          var catActiva = ($("#flt .on") && $("#flt .on").dataset.f) || "all";
-          var fltHtml = '<button class="' + (catActiva === "all" ? "on" : "") + '" data-f="all">🥤 Todos los Sabores</button>';
-          data.categorias.forEach(function (cat) {
-            var estaOn = catActiva === cat.slug ? "on" : "";
-            fltHtml += '<button class="' + estaOn + '" data-f="' + cat.slug + '">' + cat.nombre + '</button>';
-          });
-          fltEl.innerHTML = fltHtml;
-          initFilterEvents();
-        }
-      }
-
-      // Configuración de negocio (colores del granizado, marquesina, WhatsApp y costo de envío)
-      if (data.configuracion) {
-        if (data.configuracion) {
-          aplicarColoresGranizadoHero(
-            data.configuracion.colorGranizado1,
-            data.configuracion.colorGranizado2,
-            data.configuracion.colorGranizado1Izq,
-            data.configuracion.colorGranizado2Izq,
-            data.configuracion.colorGranizado1Der,
-            data.configuracion.colorGranizado2Der
-          );
-        }
+    // Configuración de negocio (portada hero, colores, marquesina, WhatsApp y costo de envío)
+    if (data.configuracion) {
+      try {
+        actualizarHeroCard(data.configuracion);
+      } catch (e) { }
+      try {
+        aplicarColoresGranizadoHero(
+          data.configuracion.colorGranizado1,
+          data.configuracion.colorGranizado2,
+          data.configuracion.colorGranizado1Izq,
+          data.configuracion.colorGranizado2Izq,
+          data.configuracion.colorGranizado1Der,
+          data.configuracion.colorGranizado2Der
+        );
+      } catch (e) { }
+      try {
         if (data.configuracion.costoEnvioBase) {
           checkoutState.costoEnvio = data.configuracion.costoEnvioBase;
           var badgeEnv = $("#chk-delivery-cost-badge");
           if (badgeEnv) badgeEnv.textContent = fmt(data.configuracion.costoEnvioBase) + " COP";
           if (window.actualizarValoresTotales) actualizarValoresTotales();
         }
+      } catch (e) { }
+      try {
         if (data.configuracion.mensajeAlertaSuperior) {
           updateMarquee(data.configuracion.mensajeAlertaSuperior);
         }
+      } catch (e) { }
+      try {
         if (data.configuracion.whatsappPedidos) {
           actualizarBotonFlotanteWhatsapp(data.configuracion.whatsappPedidos);
         }
+      } catch (e) { }
+      try {
         renderizarSeccionNosotros(data.configuracion);
+      } catch (e) { }
+    }
+
+    // Servicios y Eventos sincronizados en la misma carga para 0ms de espera
+    try {
+      if (data.servicios && Array.isArray(data.servicios) && data.servicios.length > 0) {
+        listaServiciosPublicos = data.servicios;
+        try { localStorage.setItem("granifresh_cache_servicios", JSON.stringify(data.servicios)); } catch (e) { }
+        if (typeof renderizarServiciosPublicos === "function") {
+          renderizarServiciosPublicos(listaServiciosPublicos);
+        }
       }
+    } catch (e) { console.warn("Aviso procesando servicios:", e); }
+
+    // Teasers y Premios GraniPoints listos de inmediato
+    try {
+      if (typeof renderizarTeaserPremiosAuth === "function") {
+        renderizarTeaserPremiosAuth();
+      }
+      if (typeof renderizarCatalogoPremiosModal === "function") {
+        renderizarCatalogoPremiosModal();
+      }
+    } catch (e) { }
+  }
+
+  function guardarCacheCatalogoSeguro(data) {
+    if (!data) return;
+    try {
+      var copia = {
+        granizados: (data.granizados || []).map(function (g) {
+          return {
+            id: g.id,
+            nombre: g.nombre,
+            descripcion: g.descripcion,
+            categoriaSlug: g.categoriaSlug,
+            tipo: g.tipo,
+            precioBase: g.precioBase,
+            preciosPorTamano: g.preciosPorTamano,
+            insignia: g.insignia,
+            coloresGradiente: g.coloresGradiente,
+            activo: g.activo,
+            ajusteImagen: g.ajusteImagen,
+            esPremio: g.esPremio,
+            puntosCanje: g.puntosCanje,
+            imagenUrl: (g.imagenUrl && g.imagenUrl.length < 50000) ? g.imagenUrl : ""
+          };
+        }),
+        categorias: data.categorias || [],
+        configuracion: data.configuracion || {},
+        servicios: (data.servicios || []).map(function (s) {
+          return {
+            id: s.id,
+            nombre: s.nombre,
+            descripcion: s.descripcion,
+            precioTexto: s.precioTexto,
+            caracteristicas: s.caracteristicas,
+            ajusteImagen: s.ajusteImagen,
+            activo: s.activo,
+            imagenUrl: (s.imagenUrl && s.imagenUrl.length < 50000) ? s.imagenUrl : ""
+          };
+        })
+      };
+      localStorage.setItem("granifresh_cache_catalogo", JSON.stringify(copia));
+    } catch (e) {
+      console.warn("Aviso al guardar caché segura:", e);
+    }
+  }
+
+  // Generadores dinámicos de Siluetas (Skeleton Loaders con animación shimmer)
+  function generarSkeletonsGranizadosHtml(cantidad) {
+    var n = cantidad || 3;
+    var html = "";
+    for (var i = 0; i < n; i++) {
+      html += (
+        '<article class="skeleton-card" aria-hidden="true">' +
+          '<div class="skeleton-art skeleton-shimmer"></div>' +
+          '<div class="skeleton-cb">' +
+            '<div class="skeleton-line skeleton-title skeleton-shimmer"></div>' +
+            '<div class="skeleton-line skeleton-desc-1 skeleton-shimmer"></div>' +
+            '<div class="skeleton-line skeleton-desc-2 skeleton-shimmer"></div>' +
+            '<div class="skeleton-sizes">' +
+              '<div class="skeleton-size-pill skeleton-shimmer"></div>' +
+              '<div class="skeleton-size-pill skeleton-shimmer"></div>' +
+              '<div class="skeleton-size-pill skeleton-shimmer"></div>' +
+            '</div>' +
+            '<div class="skeleton-footer">' +
+              '<div class="skeleton-price skeleton-shimmer"></div>' +
+              '<div class="skeleton-btn skeleton-shimmer"></div>' +
+            '</div>' +
+          '</div>' +
+        '</article>'
+      );
+    }
+    return html;
+  }
+
+  function generarSkeletonsServiciosHtml(cantidad) {
+    var n = cantidad || 2;
+    var html = "";
+    for (var i = 0; i < n; i++) {
+      html += (
+        '<div class="skeleton-servicio-card" aria-hidden="true">' +
+          '<div class="skeleton-servicio-img skeleton-shimmer"></div>' +
+          '<div class="skeleton-servicio-body">' +
+            '<div class="skeleton-line skeleton-title skeleton-shimmer" style="height:24px; width:75%;"></div>' +
+            '<div class="skeleton-line skeleton-desc-1 skeleton-shimmer" style="margin-top:4px;"></div>' +
+            '<div class="skeleton-line skeleton-desc-2 skeleton-shimmer"></div>' +
+            '<div style="display:flex; flex-direction:column; gap:8px; margin: 16px 0;">' +
+              '<div class="skeleton-servicio-feat skeleton-shimmer"></div>' +
+              '<div class="skeleton-servicio-feat skeleton-shimmer" style="width:70%;"></div>' +
+              '<div class="skeleton-servicio-feat skeleton-shimmer" style="width:85%;"></div>' +
+            '</div>' +
+            '<div class="skeleton-btn skeleton-shimmer" style="width:100%; height:46px; border-radius:12px; margin-top:auto;"></div>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+    return html;
+  }
+
+  // Carga y sincronización ultra-rápida del catálogo desde Spring Boot (Sin Caché Obsoleta ni vasos predeterminados)
+  async function cargarCatalogo(forzarRemoto) {
+    try {
+      var cached = localStorage.getItem("granifresh_cache_catalogo");
+      if (cached && (!P || P.length === 0) && !forzarRemoto) {
+        var parsed = JSON.parse(cached);
+        if (parsed && Array.isArray(parsed.granizados) && parsed.granizados.length > 0) {
+          // Solo usar caché previa si los productos tienen imagen real disponible (para no parpadear vasos predeterminados)
+          var tieneFotos = parsed.granizados.every(function (g) {
+            return g.imagenUrl && g.imagenUrl.trim() !== "";
+          });
+          if (tieneFotos) {
+            procesarDatosCatalogo(parsed);
+          }
+        }
+      }
+    } catch (e) { }
+
+    try {
+      var res = await fetch("/api/public/catalogo?_t=" + Date.now(), {
+        cache: "no-store",
+        headers: { "Cache-Control": "no-cache", "Pragma": "no-cache" }
+      });
+      if (!res.ok) throw new Error("Error HTTP " + res.status);
+      var data = await res.json();
+      catalogoCargadoRemoto = true;
+      guardarCacheCatalogoSeguro(data);
+      procesarDatosCatalogo(data);
     } catch (err) {
+      catalogoCargadoRemoto = true;
       console.warn("Aviso al consultar catálogo remoto:", err);
       renderCatalog();
     }
   }
 
-  function renderCatalog() {
-    if (!P || P.length === 0) {
-      $("#grid").innerHTML = '<div style="grid-column: 1 / -1; width:100%; text-align: center; padding: 48px 16px; color: var(--mut);"><span style="font-size: 2.2rem; display: block; margin-bottom: 8px;">🥤</span><h4 style="color: #fff; margin-bottom: 6px;">Catálogo de productos</h4><p style="font-size: 0.9rem; margin: 0;">No hay productos disponibles por ahora.</p></div>';
+  // Puente de sincronización instantánea (0ms) con el Panel de Administración
+  window.actualizarEstadoProductoPublico = function (id, activo, productoCompleto) {
+    if (window.AdminState && Array.isArray(window.AdminState.granizados) && typeof window.sincronizarProductosDesdeAdmin === 'function') {
+      window.sincronizarProductosDesdeAdmin(window.AdminState.granizados, window.AdminState.categorias);
       return;
     }
-    // Render Granizados
-    $("#grid").innerHTML = P.map(function (x, i) {
+    if (!rawCatalog) rawCatalog = {};
+    if (!Array.isArray(rawCatalog.granizados)) rawCatalog.granizados = [];
+
+    var idx = rawCatalog.granizados.findIndex(function (g) { return g.id === id; });
+    if (idx >= 0) {
+      rawCatalog.granizados[idx].activo = activo;
+    } else if (productoCompleto) {
+      rawCatalog.granizados.push(Object.assign({}, productoCompleto, { activo: activo }));
+    }
+    catalogoCargadoRemoto = true;
+    localStorage.removeItem("granifresh_cache_catalogo");
+    procesarDatosCatalogo(rawCatalog);
+  };
+
+  window.sincronizarProductosDesdeAdmin = function (granizados, categorias) {
+    if (!rawCatalog) rawCatalog = {};
+    if (Array.isArray(granizados)) rawCatalog.granizados = granizados.slice();
+    if (Array.isArray(categorias)) rawCatalog.categorias = categorias.slice();
+    catalogoCargadoRemoto = true;
+    localStorage.removeItem("granifresh_cache_catalogo");
+    procesarDatosCatalogo(rawCatalog);
+  };
+
+  window.sincronizarServiciosDesdeAdmin = function (servicios) {
+    if (!Array.isArray(servicios)) return;
+    listaServiciosPublicos = servicios.filter(function (s) { return s.activo !== false; });
+    renderizarServiciosPublicos(listaServiciosPublicos);
+  };
+
+  function renderCatalog() {
+    var host = document.getElementById("catalog-sections-container") || document.getElementById("grid");
+    if (!host) return;
+
+    if (!P || P.length === 0) {
+      var catPrevia = (rawCatalog && Array.isArray(rawCatalog.categorias) && rawCatalog.categorias.length > 0)
+        ? (rawCatalog.categorias[0].nombre || rawCatalog.categorias[0].slug || "Granizados")
+        : "Granizados";
+      if (!catalogoCargadoRemoto) {
+        // Durante la carga inicial: mantener siempre las siluetas shimmer
+        if (!host.querySelector(".skeleton-card")) {
+          host.innerHTML = (
+            '<div class="store-catalog-section" id="sec-granizados">' +
+              '<div class="store-section-divider">' +
+                '<span class="store-divider-line"></span>' +
+                '<h3 class="store-section-title">' + catPrevia + '</h3>' +
+                '<span class="store-divider-line"></span>' +
+              '</div>' +
+              '<div class="carousel-wrapper">' +
+                '<div class="grid carousel-track" id="grid">' +
+                  generarSkeletonsGranizadosHtml(3) +
+                '</div>' +
+                '<div class="carousel-bottom-nav">' +
+                  '<button type="button" class="carousel-bottom-btn" onclick="scrollCatalog(\'grid\', -1)" aria-label="Anterior">❮</button>' +
+                  '<button type="button" class="carousel-bottom-btn" onclick="scrollCatalog(\'grid\', 1)" aria-label="Siguiente">❯</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+      } else {
+        // La API ya respondió y no hay productos disponibles (todos están pausados de la venta)
+        host.innerHTML = (
+          '<div class="store-catalog-section" id="sec-granizados">' +
+            '<div class="store-section-divider">' +
+              '<span class="store-divider-line"></span>' +
+              '<h3 class="store-section-title">' + catPrevia + '</h3>' +
+              '<span class="store-divider-line"></span>' +
+            '</div>' +
+            '<div style="text-align:center; padding: 48px 16px; color: var(--mut, #A0AEC0); width:100%;">' +
+              '<span style="font-size: 2.4rem; display: block; margin-bottom: 8px;">❄️</span>' +
+              '<h4 style="color: #FFF; margin-bottom: 6px; font-size:1.1rem; font-weight:700;">No hay granizados a la venta en este momento</h4>' +
+              '<p style="font-size: 0.88rem; margin: 0; color: #94A3B8;">Estamos seleccionando la mejor fruta fresca. ¡Vuelve a consultar muy pronto!</p>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+      return;
+    }
+
+    // 1. Obtener lista ordenada de categorías disponibles
+    var catsDefinidas = [];
+    if (rawCatalog && Array.isArray(rawCatalog.categorias) && rawCatalog.categorias.length > 0) {
+      catsDefinidas = rawCatalog.categorias.map(function (c) {
+        return {
+          slug: (typeof c === "string" ? c : (c.slug || c.nombre || "")).toLowerCase().trim(),
+          nombre: typeof c === "string" ? c : (c.nombre || c.slug || "")
+        };
+      }).filter(function (c) { return c.slug; });
+    }
+
+    var seccionesParaRender = [];
+
+    // Si la tienda tiene 1 categoría general o ninguna categoría múltiple creada,
+    // TODOS los productos se presentan juntos en la vitrina principal unificada para que ninguno falte.
+    if (catsDefinidas.length <= 1) {
+      var catActual = catsDefinidas.length === 1 ? catsDefinidas[0] : null;
+      var tituloSeccion = catActual && catActual.nombre ? catActual.nombre : "Granizados";
+      seccionesParaRender.push({
+        slug: (catActual ? catActual.slug : "granizados"),
+        nombre: tituloSeccion,
+        productos: P
+      });
+    } else {
+      // Agrupar productos de P por categoría configurada
+      var mapProdsPorCat = {};
+      P.forEach(function (prod, i) {
+        prod.globalIndex = i;
+        var catSlug = (prod.k || "granizados").toLowerCase().trim();
+        if (!mapProdsPorCat[catSlug]) mapProdsPorCat[catSlug] = [];
+        mapProdsPorCat[catSlug].push(prod);
+      });
+
+      var slugsAgregados = {};
+      catsDefinidas.forEach(function (cat) {
+        if (slugsAgregados[cat.slug]) return;
+        slugsAgregados[cat.slug] = true;
+        var prods = mapProdsPorCat[cat.slug] || [];
+        seccionesParaRender.push({
+          slug: cat.slug,
+          nombre: cat.nombre || cat.slug,
+          productos: prods
+        });
+      });
+
+      // Asegurar que si hay productos cuya categoría no coincide con catsDefinidas, no se queden perdidos
+      var sobrantes = [];
+      Object.keys(mapProdsPorCat).forEach(function (slug) {
+        if (!slugsAgregados[slug]) {
+          sobrantes = sobrantes.concat(mapProdsPorCat[slug]);
+        }
+      });
+      if (sobrantes.length > 0) {
+        if (seccionesParaRender.length > 0) {
+          seccionesParaRender[0].productos = seccionesParaRender[0].productos.concat(sobrantes);
+        } else {
+          seccionesParaRender.push({
+            slug: "granizados",
+            nombre: "Granizados",
+            productos: sobrantes
+          });
+        }
+      }
+    }
+
+    function renderCardHtml(x) {
+      var i = x.globalIndex !== undefined ? x.globalIndex : P.indexOf(x);
       return (
         '<article class="card" data-k="' + x.k + '" data-n="' + x.n.toLowerCase() + '" data-i="' + i + '" data-s="0">' +
         '<div class="art" style="--a:' + x.c[0] + ';--b:' + x.c[1] + '">' +
@@ -447,7 +964,40 @@
         "</div>" +
         "</article>"
       );
-    }).join("");
+    }
+
+    // Renderizar secciones con divisor estilo Imagen 2 (— nombre de sección —)
+    var htmlFinal = "";
+    var tracksCreados = 0;
+    seccionesParaRender.forEach(function (sec) {
+      var prods = sec.productos || [];
+      if (prods.length === 0) return; // Omitir secciones vacías en la vitrina
+
+      var trackId = (tracksCreados === 0) ? "grid" : ("grid-" + sec.slug);
+      tracksCreados++;
+      var cardsHtml = prods.map(renderCardHtml).join("");
+
+      htmlFinal += (
+        '<div class="store-catalog-section" id="sec-' + sec.slug + '" data-cat="' + sec.slug + '">' +
+          '<div class="store-section-divider">' +
+            '<span class="store-divider-line"></span>' +
+            '<h3 class="store-section-title">' + sec.nombre + '</h3>' +
+            '<span class="store-divider-line"></span>' +
+          '</div>' +
+          '<div class="carousel-wrapper">' +
+            '<div class="grid carousel-track" id="' + trackId + '" data-cat="' + sec.slug + '">' +
+              cardsHtml +
+            '</div>' +
+            '<div class="carousel-bottom-nav">' +
+              '<button type="button" class="carousel-bottom-btn" onclick="scrollCatalog(\'' + trackId + '\', -1)" aria-label="Anterior">❮</button>' +
+              '<button type="button" class="carousel-bottom-btn" onclick="scrollCatalog(\'' + trackId + '\', 1)" aria-label="Siguiente">❯</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      );
+    });
+
+    host.innerHTML = htmlFinal || '<div style="grid-column: 1 / -1; width:100%; text-align: center; padding: 48px 16px; color: var(--mut);"><span style="font-size: 2.2rem; display: block; margin-bottom: 8px;">🥤</span><h4 style="color: #fff; margin-bottom: 6px;">Catálogo de productos</h4><p style="font-size: 0.9rem; margin: 0;">No hay productos disponibles por ahora.</p></div>';
 
     filt();
     initCatalogMouseDrag();
@@ -457,50 +1007,52 @@
   window.scrollCatalog = function (containerId, direction) {
     var container = document.getElementById(containerId);
     if (container) {
-      var card = container.querySelector(".card");
-      var step = card ? (card.offsetWidth + 22) : 307;
+      var card = container.querySelector(".card") || container.querySelector(".servicio-card");
+      var step = card ? (card.offsetWidth + 24) : 320;
       container.scrollBy({ left: direction * step, behavior: "smooth" });
     }
   };
 
   function initCatalogMouseDrag() {
-    var grid = document.getElementById("grid");
-    if (!grid || grid.dataset.mouseDragBound === "true") return;
-    grid.dataset.mouseDragBound = "true";
+    var tracks = document.querySelectorAll(".carousel-track");
+    tracks.forEach(function (grid) {
+      if (!grid || grid.dataset.mouseDragBound === "true") return;
+      grid.dataset.mouseDragBound = "true";
 
-    var isDown = false;
-    var startX = 0;
-    var scrollStart = 0;
+      var isDown = false;
+      var startX = 0;
+      var scrollStart = 0;
 
-    grid.addEventListener("mousedown", function (e) {
-      if (e.button !== 0) return;
-      if (e.target.closest("button, a, input, select, textarea")) return;
-      isDown = true;
-      startX = e.pageX - grid.offsetLeft;
-      scrollStart = grid.scrollLeft;
-      grid.style.userSelect = "none";
-      grid.style.scrollBehavior = "auto";
-      grid.style.scrollSnapType = "none";
-      grid.classList.add("is-dragging");
+      grid.addEventListener("mousedown", function (e) {
+        if (e.button !== 0) return;
+        if (e.target.closest("button, a, input, select, textarea")) return;
+        isDown = true;
+        startX = e.pageX - grid.offsetLeft;
+        scrollStart = grid.scrollLeft;
+        grid.style.userSelect = "none";
+        grid.style.scrollBehavior = "auto";
+        grid.style.scrollSnapType = "none";
+        grid.classList.add("is-dragging");
+      });
+
+      window.addEventListener("mousemove", function (e) {
+        if (!isDown) return;
+        var x = e.pageX - grid.offsetLeft;
+        grid.scrollLeft = scrollStart - (x - startX);
+      });
+
+      var endDrag = function () {
+        if (!isDown) return;
+        isDown = false;
+        grid.style.userSelect = "";
+        grid.style.scrollBehavior = "";
+        grid.style.scrollSnapType = "";
+        grid.classList.remove("is-dragging");
+      };
+
+      window.addEventListener("mouseup", endDrag);
+      window.addEventListener("mouseleave", endDrag);
     });
-
-    window.addEventListener("mousemove", function (e) {
-      if (!isDown) return;
-      var x = e.pageX - grid.offsetLeft;
-      grid.scrollLeft = scrollStart - (x - startX);
-    });
-
-    var endDrag = function () {
-      if (!isDown) return;
-      isDown = false;
-      grid.style.userSelect = "";
-      grid.style.scrollBehavior = "";
-      grid.style.scrollSnapType = "";
-      grid.classList.remove("is-dragging");
-    };
-
-    window.addEventListener("mouseup", endDrag);
-    window.addEventListener("mouseleave", endDrag);
   }
 
   // 6. Sistema de Notificaciones Toast
@@ -544,7 +1096,13 @@
 
     $("#pl").innerHTML = cart.map(function (x, i) {
       var qty = x.qty || 1;
-      return '<li><span>' + x.n + ' <small style="color:var(--cy); font-weight:800;">x' + qty + '</small></span><span>' + fmt(x.p * qty) + ' <button data-x="' + i + '" class="panel-del-btn" aria-label="Quitar del carrito" title="Quitar granizado">✕ Quitar</button></span></li>';
+      var esPremio = x.esPremio === true;
+      var itemPrice = (x.p !== undefined ? x.p : (x.precio || 0));
+      var precioHtml = esPremio
+        ? '<span style="color:#10B981; font-weight:800;">GRATIS</span> <small style="background:rgba(255,183,3,0.18); color:#FFB703; padding:2px 6px; border-radius:4px; font-weight:800; font-size:0.7rem; border:1px solid rgba(255,183,3,0.35);">🎁 PREMIO</small>'
+        : fmt(itemPrice * qty);
+      var nombreItem = x.n || x.nombre || "Granizado";
+      return '<li><span>' + escapeHtmlText(nombreItem) + ' <small style="color:var(--cy); font-weight:800;">x' + qty + '</small></span><span>' + precioHtml + ' <button data-x="' + i + '" class="panel-del-btn" aria-label="Quitar del carrito" title="Quitar granizado">✕ Quitar</button></span></li>';
     }).join("");
     $("#pt").textContent = "Total: " + fmt(t);
     if (!cart.length) $("#panel").classList.remove("on");
@@ -553,8 +1111,8 @@
       localStorage.setItem("frost_cart", JSON.stringify(cart));
     } catch (e) { }
 
-    // Sincronizar controles en tarjetas del catálogo
-    $$("#grid .card").forEach(function (cardEl) {
+    // Sincronizar controles en tarjetas del catálogo (todas las secciones)
+    $$(".carousel-track .card").forEach(function (cardEl) {
       var pIdx = +cardEl.dataset.i;
       var sIdx = +cardEl.dataset.s || 0;
       var actBox = cardEl.querySelector(".card-action-box");
@@ -562,6 +1120,9 @@
         actBox.innerHTML = renderCardAction(pIdx, sIdx);
       }
     });
+
+    window.actualizarCarrito = upd;
+    window.abrirCarrito = function () { abrirCheckout(1); };
 
     var modalChk = $("#modal-checkout");
     if (modalChk && modalChk.classList.contains("active")) {
@@ -627,30 +1188,76 @@
     }
   });
 
-  // 8. Filtros y Búsqueda Frutal
+  // 8. Filtros y Búsqueda de Productos Multi-sección (Si están activos)
   function filt() {
-    var f = ($("#flt .on") && $("#flt .on").dataset.f) || "all";
-    var q = $("#q").value.toLowerCase().trim();
-    $$("#grid .card").forEach(function (c) {
-      var matchFilt = f === "all" || c.dataset.k === f;
-      var matchSearch = c.dataset.n.indexOf(q) > -1;
-      c.style.display = matchFilt && matchSearch ? "" : "none";
+    var fltOn = $("#flt .on");
+    var f = (fltOn && fltOn.dataset.f) || "all";
+    var inputQ = $("#q");
+    var q = inputQ ? inputQ.value.toLowerCase().trim() : "";
+    var matchCount = 0;
+
+    $$(".carousel-track .card").forEach(function (c) {
+      var matchFilt = (f === "all" || c.dataset.k === f);
+      var matchSearch = (q === "" || c.dataset.n.indexOf(q) > -1);
+      var visible = matchFilt && matchSearch;
+      c.style.display = visible ? "" : "none";
+      if (visible) matchCount++;
     });
-    var gridEl = $("#grid");
-    if (gridEl) gridEl.scrollLeft = 0;
+
+    // Ocultar o mostrar secciones completas según si tienen tarjetas visibles
+    $$(".store-catalog-section").forEach(function (sec) {
+      var secCat = sec.dataset.cat;
+      var cards = [].slice.call(sec.querySelectorAll(".card"));
+      var anyVisible = cards.some(function (card) {
+        return card.style.display !== "none";
+      });
+      if (f !== "all" && secCat !== f) {
+        sec.style.display = "none";
+      } else {
+        sec.style.display = anyVisible ? "" : "none";
+      }
+    });
+
+    var host = document.getElementById("catalog-sections-container") || document.getElementById("grid");
+    var emptyNotice = $("#catalog-empty-filter-notice");
+    if (matchCount === 0 && P && P.length > 0 && (f !== "all" || q !== "")) {
+      if (!emptyNotice && host) {
+        emptyNotice = document.createElement("div");
+        emptyNotice.id = "catalog-empty-filter-notice";
+        emptyNotice.className = "grid-empty-notice";
+        host.appendChild(emptyNotice);
+      }
+      if (emptyNotice) {
+        var seccionActual = ($("#flt .on") && $("#flt .on").textContent) || "esta sección";
+        emptyNotice.innerHTML = '<span style="font-size:2.4rem; display:block; margin-bottom:10px;">✨</span><h4 style="color:#fff; margin-bottom:6px; font-size:1.15rem; font-weight:800;">Próximamente más productos</h4><p style="font-size:0.9rem; color:var(--mut); margin:0;">Estamos preparando deliciosas opciones para ' + seccionActual + '.</p>';
+        emptyNotice.style.display = "block";
+      }
+    } else if (emptyNotice) {
+      emptyNotice.style.display = "none";
+    }
   }
 
   function initFilterEvents() {
-    $$("#flt button").forEach(function (b) {
+    var fltBtns = $$("#flt button");
+    if (!fltBtns || fltBtns.length === 0) return;
+    fltBtns.forEach(function (b) {
       b.onclick = function () {
         $$("#flt button").forEach(function (o) { o.classList.toggle("on", o === b); });
         filt();
+        var f = b.dataset.f;
+        if (f && f !== "all") {
+          var targetSec = document.getElementById("sec-" + f);
+          if (targetSec && targetSec.style.display !== "none") {
+            targetSec.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        }
       };
     });
   }
   initFilterEvents();
 
-  $("#q").oninput = filt;
+  var inputSearchCatalog = $("#q");
+  if (inputSearchCatalog) inputSearchCatalog.oninput = filt;
 
   // ==========================================================
   // 9. CHECKOUT MULTI-PASO SEGURO CON LÍNEA DE GRANIZADOS
@@ -804,6 +1411,11 @@
     var dirWrap = $("#wrap-field-direccion");
     if (dirWrap) {
       dirWrap.style.display = isDom ? "block" : "none";
+    }
+    if (isDom) {
+      setTimeout(function () {
+        if (window.inicializarMapaCheckout) window.inicializarMapaCheckout();
+      }, 150);
     }
 
     var baseEnvio = (rawCatalog.configuracion && rawCatalog.configuracion.costoEnvioBase) || 5000;
@@ -1108,6 +1720,9 @@
         btnNext.style.background = "";
         btnNext.style.boxShadow = "";
         btnNext.disabled = false;
+        setTimeout(function () {
+          if (window.inicializarMapaCheckout) window.inicializarMapaCheckout();
+        }, 150);
       } else if (paso === 3) {
         var esEfectivo = checkoutState.metodoPago === "EFECTIVO";
         btnPrev.textContent = "⬅ Volver a Datos";
@@ -1189,9 +1804,347 @@
         elI.value = cl.indicacionesPredeterminadas;
       }
     }
+
+    if (cl && cl.latitud && cl.longitud && checkoutMap && checkoutMarker) {
+      var cLat = Number(cl.latitud);
+      var cLng = Number(cl.longitud);
+      checkoutMap.setView([cLat, cLng], 16);
+      checkoutMarker.setLatLng([cLat, cLng]);
+    }
   }
   window.autoRellenarCheckoutCliente = autoRellenarCheckoutCliente;
   window.formatearDireccionCompletaCliente = formatearDireccionCompletaCliente;
+
+  // ==========================================================
+  // MINI-MAPA INTERACTIVO EN CHECKOUT / CARRITO DE COMPRAS
+  // ==========================================================
+  var checkoutMap = null;
+  var checkoutMarker = null;
+  var checkoutGeocodeTimer = null;
+  var isReverseGeocodingCheckout = false;
+
+  window.inicializarMapaCheckout = function () {
+    var mapContainer = document.getElementById("mapa-checkout-cliente");
+    if (!mapContainer || typeof L === "undefined") return;
+
+    var cl = (window.GraniClubState && window.GraniClubState.cliente) || null;
+    var latDefault = (rawCatalog && rawCatalog.configuracion && rawCatalog.configuracion.latitud) || 10.4075;
+    var lngDefault = (rawCatalog && rawCatalog.configuracion && rawCatalog.configuracion.longitud) || -75.5255;
+
+    var lat = (cl && cl.latitud) ? Number(cl.latitud) : Number(latDefault);
+    var lng = (cl && cl.longitud) ? Number(cl.longitud) : Number(lngDefault);
+
+    if (!checkoutMap) {
+      checkoutMap = L.map("mapa-checkout-cliente", {
+        center: [lat, lng],
+        zoom: 15,
+        scrollWheelZoom: true
+      });
+
+      L.tileLayer("https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", {
+        maxZoom: 20,
+        attribution: "Leaflet | &copy; Google Maps"
+      }).addTo(checkoutMap);
+
+      checkoutMarker = L.marker([lat, lng], { draggable: true }).addTo(checkoutMap);
+      checkoutMarker.bindPopup('<b style="color:#00B4D8;">📍 Tu Ubicación de Entrega</b><br><small>Mueve el pin o toca el mapa para fijar tu dirección exacta</small>').openPopup();
+
+      checkoutMarker.on("dragend", function (e) {
+        var pos = e.target.getLatLng();
+        reverseGeocodeCheckout(pos.lat, pos.lng);
+      });
+
+      checkoutMap.on("click", function (e) {
+        checkoutMarker.setLatLng(e.latlng);
+        reverseGeocodeCheckout(e.latlng.lat, e.latlng.lng);
+      });
+
+      var inpDir = document.getElementById("checkout-direccion");
+      if (inpDir) {
+        inpDir.addEventListener("input", function () {
+          if (isReverseGeocodingCheckout) return;
+          clearTimeout(checkoutGeocodeTimer);
+          checkoutGeocodeTimer = setTimeout(function () {
+            geocodificarDireccionCheckout();
+          }, 600);
+        });
+      }
+    } else {
+      checkoutMap.setView([lat, lng], 15);
+      checkoutMarker.setLatLng([lat, lng]);
+    }
+
+    setTimeout(function () {
+      if (checkoutMap) checkoutMap.invalidateSize();
+    }, 250);
+  };
+
+  async function reverseGeocodeCheckout(lat, lng) {
+    var inpDir = document.getElementById("checkout-direccion");
+    try {
+      var url = "https://nominatim.openstreetmap.org/reverse?format=json&lat=" + lat + "&lon=" + lng;
+      var res = await fetch(url, { headers: { "Accept-Language": "es" } });
+      if (res.ok) {
+        var data = await res.json();
+        if (data) {
+          var addr = data.address || {};
+          var via = addr.road || addr.pedestrian || addr.footway || addr.street || addr.avenue || "";
+          var num = addr.house_number ? " #" + addr.house_number : "";
+          var dirTexto = "";
+          if (via) {
+            dirTexto = (via + num).trim();
+          } else if (data.display_name) {
+            var partes = data.display_name.split(",");
+            dirTexto = partes[0] ? partes[0].trim() : "";
+          }
+
+          var barrioTexto = addr.suburb || addr.neighbourhood || addr.residential || addr.quarter || addr.city_district || "";
+          if (!barrioTexto && data.display_name) {
+            var partes = data.display_name.split(",");
+            if (partes.length > 1) barrioTexto = partes[1].trim();
+          }
+
+          var direccionCompleta = dirTexto;
+          if (barrioTexto && direccionCompleta) {
+            direccionCompleta += ", " + barrioTexto;
+          } else if (barrioTexto && !direccionCompleta) {
+            direccionCompleta = barrioTexto;
+          }
+
+          if (!direccionCompleta && data.display_name) {
+            var items = data.display_name.split(",");
+            direccionCompleta = items.slice(0, 2).join(", ").trim();
+          }
+
+          if (inpDir && direccionCompleta) {
+            isReverseGeocodingCheckout = true;
+            inpDir.value = direccionCompleta;
+            inpDir.dispatchEvent(new Event("input", { bubbles: true }));
+            setTimeout(function () { isReverseGeocodingCheckout = false; }, 350);
+          }
+
+          if (checkoutMarker) {
+            checkoutMarker.setPopupContent(
+              '<b style="color:#00B4D8;">📍 ' + escapeHtmlText(direccionCompleta || "Ubicación fijada") + '</b><br>' +
+              '<small style="color:#10B981; font-weight:700;">Dirección de entrega asignada</small>'
+            ).openPopup();
+          }
+          if (window.showToast) window.showToast("Dirección actualizada desde el mapa 📍", "info");
+          return;
+        }
+      }
+    } catch (e) {
+      console.warn("Error en reverseGeocodeCheckout:", e);
+    }
+
+    // Fallback amigable si la geocodificación externa tardó o fue bloqueada
+    if (inpDir && (!inpDir.value || inpDir.value.trim() === "")) {
+      inpDir.value = "Ubicación fija (" + Number(lat).toFixed(5) + ", " + Number(lng).toFixed(5) + ")";
+      inpDir.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }
+
+  // Buscador de barrio o dirección integrado en el mini-mapa del checkout
+  window.buscarEnMapaCheckout = async function () {
+    var inputSearch = document.getElementById("chk-map-search-input");
+    var query = inputSearch ? inputSearch.value.trim() : "";
+    if (!query) {
+      var inputDir = document.getElementById("checkout-direccion");
+      query = inputDir ? inputDir.value.trim() : "";
+    }
+    if (!query) {
+      if (window.showToast) window.showToast("Escribe tu barrio o calle para buscar 🔍", "info");
+      var elInp = document.getElementById("chk-map-search-input");
+      if (elInp) elInp.focus();
+      return;
+    }
+
+    if (window.showToast) window.showToast("Buscando en el mapa: " + query + "... 🔎", "info");
+
+    var busqueda1 = query;
+    if (busqueda1.toLowerCase().indexOf("cartagena") === -1 && busqueda1.toLowerCase().indexOf("colombia") === -1) {
+      busqueda1 += ", Cartagena, Colombia";
+    }
+
+    try {
+      var url1 = "https://nominatim.openstreetmap.org/search?format=json&q=" + encodeURIComponent(busqueda1) + "&limit=1";
+      var res = await fetch(url1, { headers: { "Accept-Language": "es" } });
+      if (res.ok) {
+        var data = await res.json();
+        if (data && data.length > 0) {
+          var lat = parseFloat(data[0].lat);
+          var lon = parseFloat(data[0].lon);
+          aplicarCoordenadasCheckout(lat, lon, query);
+          return;
+        }
+      }
+
+      // Si no encuentra con sufijo Cartagena, buscar query en Colombia
+      var busqueda2 = query + ", Colombia";
+      var url2 = "https://nominatim.openstreetmap.org/search?format=json&q=" + encodeURIComponent(busqueda2) + "&limit=1";
+      var res2 = await fetch(url2, { headers: { "Accept-Language": "es" } });
+      if (res2.ok) {
+        var data2 = await res2.json();
+        if (data2 && data2.length > 0) {
+          var lat2 = parseFloat(data2[0].lat);
+          var lon2 = parseFloat(data2[0].lon);
+          aplicarCoordenadasCheckout(lat2, lon2, query);
+          return;
+        }
+      }
+
+      if (window.showToast) window.showToast("No encontramos esa dirección exacta. Puedes arrastrar el pin libremente en el mapa 📍", "warning");
+    } catch (e) {
+      console.warn("Error buscando en mapa checkout:", e);
+      if (window.showToast) window.showToast("Arrastra el pin en el mapa para marcar tu casa 📍", "info");
+    }
+  };
+
+  function aplicarCoordenadasCheckout(lat, lon, textoEtiqueta) {
+    if (!checkoutMap) {
+      if (window.inicializarMapaCheckout) window.inicializarMapaCheckout();
+    }
+    if (checkoutMap && checkoutMarker) {
+      checkoutMap.setView([lat, lon], 17);
+      checkoutMarker.setLatLng([lat, lon]);
+      checkoutMarker.setPopupContent('<b style="color:#00B4D8;">📍 ' + escapeHtmlText(textoEtiqueta || "Ubicación fijada") + '</b><br><small>Mueve el pin si deseas afinar tu casa</small>').openPopup();
+      checkoutMap.invalidateSize();
+    }
+    reverseGeocodeCheckout(lat, lon);
+    if (window.showToast) window.showToast("Ubicación encontrada en el mapa 🎯", "success");
+  }
+
+  async function geocodificarDireccionCheckout() {
+    var dir = document.getElementById("checkout-direccion") ? document.getElementById("checkout-direccion").value.trim() : "";
+    if (!dir || dir.length < 4) return;
+
+    var query = dir;
+    if (query.toLowerCase().indexOf("colombia") === -1) {
+      query += ", Cartagena, Colombia";
+    }
+
+    try {
+      var url = "https://nominatim.openstreetmap.org/search?format=json&q=" + encodeURIComponent(query) + "&limit=1";
+      var res = await fetch(url, { headers: { "Accept-Language": "es" } });
+      if (res.ok) {
+        var data = await res.json();
+        if (data && data.length > 0) {
+          var lat = parseFloat(data[0].lat);
+          var lon = parseFloat(data[0].lon);
+          if (checkoutMap && checkoutMarker) {
+            checkoutMap.setView([lat, lon], 16);
+            checkoutMarker.setLatLng([lat, lon]);
+            checkoutMarker.setPopupContent('<b style="color:#00B4D8;">📍 ' + escapeHtmlText(dir) + '</b>').openPopup();
+          }
+        }
+      }
+    } catch (e) {
+      console.warn("Geocodificación checkout error:", e);
+    }
+  }
+
+  window.obtenerUbicacionGPSCheckout = function (elBtn) {
+    var btn = elBtn || document.getElementById("btn-gps-checkout") || (window.event && window.event.target ? window.event.target.closest("button") : null);
+    var oldText = btn ? btn.innerHTML : "📍 Usar mi GPS";
+
+    if (btn) {
+      btn.innerHTML = "⏳ Conectando GPS...";
+      btn.disabled = true;
+    }
+
+    if (!checkoutMap) {
+      if (window.inicializarMapaCheckout) window.inicializarMapaCheckout();
+    }
+
+    function restaurarBoton() {
+      if (btn) {
+        btn.innerHTML = oldText;
+        btn.disabled = false;
+      }
+    }
+
+    if (!navigator.geolocation) {
+      restaurarBoton();
+      if (window.showToast) window.showToast("Tu navegador no soporta GPS. Escribe tu barrio en el buscador del mapa 🔍", "warning");
+      var inp = document.getElementById("chk-map-search-input");
+      if (inp) inp.focus();
+      return;
+    }
+
+    if (window.showToast) window.showToast("Solicitando coordenadas GPS reales a tu dispositivo... 🛰️", "info");
+
+    // Solicitar GPS de alta precisión directo al hardware/dispositivo sin adivinanzas por IP
+    navigator.geolocation.getCurrentPosition(
+      function (pos) {
+        var lat = pos.coords.latitude;
+        var lng = pos.coords.longitude;
+        var accuracy = pos.coords.accuracy || 0;
+
+        if (checkoutMap && checkoutMarker) {
+          checkoutMap.setView([lat, lng], 17);
+          checkoutMarker.setLatLng([lat, lng]);
+          checkoutMarker.setPopupContent(
+            '<b style="color:#10B981;">📍 Tu Ubicación GPS Actual</b><br>' +
+            '<small>Precisión: ±' + Math.round(accuracy) + ' metros</small>'
+          ).openPopup();
+          checkoutMap.invalidateSize();
+        }
+
+        reverseGeocodeCheckout(lat, lng);
+
+        if (btn) {
+          btn.innerHTML = "✅ ¡Ubicado!";
+          setTimeout(function () {
+            btn.innerHTML = oldText;
+            btn.disabled = false;
+          }, 2200);
+        }
+
+        if (accuracy > 3000) {
+          if (window.showToast) window.showToast("Ubicación aproximada detectada. Puedes arrastrar el pin hacia tu casa exacta 📍", "warning");
+        } else {
+          if (window.showToast) window.showToast("¡Ubicación GPS fijada con éxito! 🎯", "success");
+        }
+      },
+      function (err) {
+        console.warn("GPS error:", err.code, err.message);
+        restaurarBoton();
+
+        // Si el usuario ya tiene algo escrito en la dirección, ubicarlo ahí
+        var dirActual = document.getElementById("checkout-direccion") ? document.getElementById("checkout-direccion").value.trim() : "";
+        if (dirActual && dirActual.length >= 4) {
+          if (window.showToast) window.showToast("No pudimos conectar al sensor GPS. Centrando el mapa en tu dirección escrita... 🔍", "info");
+          buscarEnMapaCheckout();
+          return;
+        }
+
+        // Si no pudo obtener GPS, centrar en la sede y enfocar el buscador
+        var sedeLat = (rawCatalog && rawCatalog.configuracion && rawCatalog.configuracion.latitud) || 10.4075;
+        var sedeLng = (rawCatalog && rawCatalog.configuracion && rawCatalog.configuracion.longitud) || -75.5255;
+        if (checkoutMap && checkoutMarker) {
+          checkoutMap.setView([sedeLat, sedeLng], 15);
+          checkoutMarker.setLatLng([sedeLat, sedeLng]);
+          checkoutMarker.setPopupContent(
+            '<b style="color:#FFB703;">📍 Cobertura Granifresh</b><br>' +
+            '<small>Escribe tu barrio en el buscador o arrastra el pin hacia tu casa</small>'
+          ).openPopup();
+        }
+
+        if (err.code === 1) {
+          if (window.showToast) window.showToast("Permiso de ubicación denegado en el navegador. Escribe tu barrio en el buscador arriba 📍", "warning");
+        } else {
+          if (window.showToast) window.showToast("Escribe tu barrio o calle en el buscador del mapa para ubicar tu casa fácilmente 🏠", "info");
+        }
+
+        var inpSearch = document.getElementById("chk-map-search-input");
+        if (inpSearch) {
+          inpSearch.focus();
+          inpSearch.select();
+        }
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  };
 
   // Apertura global del checkout
   window.abrirCheckout = function (pasoInicial) {
@@ -1265,13 +2218,15 @@
       items: cart.map(function (it) {
         return {
           granizadoId: it.id,
-          granizadoNombre: it.n,
-          nombreGranizado: it.n,
+          granizadoNombre: it.n || it.nombre,
+          nombreGranizado: it.n || it.nombre,
           tamano: it.tamano || "12oz",
-          precioUnitario: it.p,
+          precioUnitario: it.p !== undefined ? it.p : (it.precio || 0),
           cantidad: it.qty || 1,
           toppingsSeleccionados: [],
-          escarchadoSeleccionado: "Natural"
+          escarchadoSeleccionado: "Natural",
+          esPremio: it.esPremio === true,
+          puntosCanjeados: it.puntosCanjeados || 0
         };
       })
     };
@@ -1342,6 +2297,25 @@
         }
       }
 
+      // Mostrar premios canjeados con GraniPoints en el modal de éxito
+      var premiosClaimed = (pedidoGuardado.items || payload.items || []).filter(function (it) {
+        return it.esPremio === true || (it.puntosCanjeados && it.puntosCanjeados > 0);
+      });
+      var elRowPremios = $("#exito-row-premios-reclamados");
+      var elTxtPremios = $("#exito-txt-premios-reclamados");
+      if (elRowPremios && elTxtPremios) {
+        if (premiosClaimed.length > 0) {
+          elRowPremios.style.display = "block";
+          elTxtPremios.innerHTML = premiosClaimed.map(function (it) {
+            var pts = it.puntosCanjeados || 100;
+            var nom = it.granizadoNombre || it.nombreGranizado || it.n || "Granizado";
+            return "🎁 " + escapeHtmlText(nom) + " <small style='color:#34D399; font-weight:800;'>(Canjeado con " + pts + " GraniPoints - GRATIS)</small>";
+          }).join("<br>");
+        } else {
+          elRowPremios.style.display = "none";
+        }
+      }
+
       var elExitoTotal = $("#exito-total");
       var elExitoLabelTotal = $("#exito-label-total");
       if (esTotalGratisPuntos) {
@@ -1367,7 +2341,11 @@
       var itemsTxt = (pedidoGuardado.items || payload.items).map(function (it) {
         var cant = it.cantidad || it.qty || 1;
         var cantTxt = cant > 1 ? (" x" + cant) : "";
-        return "• " + (it.nombreGranizado || it.granizadoNombre || it.n) + cantTxt + " (" + fmt((it.precioUnitario || it.p) * cant) + ")";
+        var nom = it.nombreGranizado || it.granizadoNombre || it.n;
+        if (it.esPremio) {
+          return "• 🎁 " + nom + cantTxt + " [PREMIO GRATIS CANJEADO POR PUNTOS - $0 COP]";
+        }
+        return "• " + nom + cantTxt + " (" + fmt((it.precioUnitario || it.p) * cant) + ")";
       }).join("%0A");
 
       var entregaTxt = isDom ? "🛵 Domicilio Express a " + payload.clienteDireccion : ("🏪 Recogida en punto físico (" + dirSede + ")");
@@ -1469,9 +2447,11 @@
 
       var stepMap = {
         "RECIBIDO": 1,
-        "EN_PREPARACION": 2,
-        "EN_CAMINO": 3,
-        "ENTREGADO": 4,
+        "PENDIENTE": 1,
+        "PENDIENTE_VALIDACION": 1,
+        "EN_PREPARACION": 1,
+        "EN_CAMINO": 2,
+        "ENTREGADO": 3,
         "CANCELADO": 0
       };
 
@@ -1487,14 +2467,13 @@
       $$(".st").forEach(function (e, i) {
         e.classList.toggle("on", i < n);
       });
-      $("#bar").style.width = ((n - 1) / 3 * 88) + "%";
+      $("#bar").style.width = ((n - 1) / 2 * 90) + "%";
 
       var minEst = pedido.tiempoEstimadoMinutos || 35;
       var destino = pedido.clienteDireccion || (pedido.barrio ? ("Barrio " + pedido.barrio) : "tu dirección");
       var msgs = [
         "",
-        "📥 Pedido recibido en sistema (" + c + "). Pronto comenzamos el batido artesanal.",
-        "🧊 Macerando fruta fresca y preparando frappé a -4°C en cocina…",
+        "📥 Pedido recibido en sistema (" + c + "). Preparando empaque express.",
         "🛵 ¡En camino con empaque térmico antifusión! Llega en unos " + minEst + " min a " + destino + ".",
         "🎉 Pedido entregado con éxito. ¡Disfruta la frescura de la fruta real!"
       ];
@@ -1585,6 +2564,7 @@
     var spriteMint = createGlowSprite("rgba(16, 185, 129, 0.18)", "rgba(52, 211, 153, 0.08)");
 
     function resize() {
+      canvas.style.display = "block";
       if (!isRunning) {
         isRunning = true;
         startTime = performance.now();
@@ -1875,6 +2855,7 @@
     var iconNav = document.getElementById("nav-club-icon");
     var labelNav = document.getElementById("nav-club-label");
     var badgeNav = document.getElementById("nav-points-badge");
+    var badgeHeader = document.getElementById("badge-points-header");
     var viewAuth = document.getElementById("club-view-auth");
     var viewPerfil = document.getElementById("club-view-perfil");
 
@@ -1883,11 +2864,8 @@
     var hgbText = document.getElementById("hgb-text");
     var hgbAction = document.getElementById("hgb-action");
 
-    var secJuegos = document.getElementById("seccion-juegos-vip");
-
     if (cl) {
       document.body.classList.add("cliente-vip-activo");
-      if (secJuegos) secJuegos.style.display = "block";
 
       if (btnClub) btnClub.classList.add("nav-club-vip");
       if (iconNav) iconNav.textContent = "👑";
@@ -1895,9 +2873,14 @@
         var primNombre = cl.nombre ? cl.nombre.split(" ")[0] : "Mi Perfil";
         labelNav.textContent = primNombre;
       }
+      var ptsTxt = (cl.granipoints || 0).toLocaleString("es-CO") + " pts";
       if (badgeNav) {
         badgeNav.style.display = "inline-block";
-        badgeNav.textContent = (cl.granipoints || 0).toLocaleString("es-CO") + " pts";
+        badgeNav.textContent = ptsTxt;
+      }
+      if (badgeHeader) {
+        badgeHeader.style.display = "inline-block";
+        badgeHeader.textContent = ptsTxt;
       }
 
       // Pase VIP personalizado en el Hero
@@ -1914,13 +2897,14 @@
           '</div>' +
           '<div class="hgb-vip-details">' +
           '<span>🪙 Saldo: <b class="hgb-vip-points">' + ptsFormatted + ' GraniPoints</b></span>' +
-          '<span class="hgb-vip-games" id="hgb-vip-games-status">🎁 Ver premios & historial</span>' +
+          '<span class="hgb-vip-games" id="hgb-vip-games-status">🎁 Ver premios & minijuegos</span>' +
           '</div>' +
           '</div>';
       }
       if (hgbAction) {
         hgbAction.className = "hgb-action hgb-action-vip";
-        hgbAction.textContent = "🎁 Premios & Historial ➔";
+        hgbAction.textContent = "🎁 Reclamar Premios ➔";
+        hgbAction.onclick = function() { abrirModalPremios("premios"); };
       }
 
       if (viewAuth) viewAuth.style.display = "none";
@@ -1935,80 +2919,280 @@
       var elPts = document.getElementById("cl-perfil-puntos");
       if (elPts) elPts.textContent = (cl.granipoints || 0).toLocaleString("es-CO");
 
-      var valPunto = (GraniClubState.configPublica && GraniClubState.configPublica.valorPesosPorPunto) || 20;
-      var equiv = (cl.granipoints || 0) * valPunto;
-
-      var elPtsVal = document.getElementById("cl-perfil-puntos-valor");
-      if (elPtsVal) {
-        elPtsVal.textContent = "Equivale a ~" + fmt(equiv) + " COP en pedidos";
+      var elDir = document.getElementById("cl-perfil-dir-resumen");
+      if (elDir) {
+        var d = cl.direccionPredeterminada || "Sin dirección registrada";
+        var b = cl.barrioPredeterminado ? (" (" + cl.barrioPredeterminado + ")") : "";
+        elDir.textContent = d + b;
       }
 
-      // Actualizar metas y premios en el modal de perfil
-      var ptsActuales = cl.granipoints || 0;
-      var cfg = GraniClubState.configPublica || {};
-      var ptsParaGranizado = cfg.puntosParaGranizadoGratis || 120;
-      var minPuntos = cfg.puntosMinimosCanje || 20;
-
-      var elPremioGranPts = document.getElementById("cl-premio-granizado-pts");
-      if (elPremioGranPts) elPremioGranPts.textContent = ptsParaGranizado + " pts";
-
-      var elBar = document.getElementById("cl-progreso-granizado-bar");
-      var pct = Math.min(100, Math.round((ptsActuales / ptsParaGranizado) * 100));
-      if (elBar) elBar.style.width = pct + "%";
-
-      var elProgTxt = document.getElementById("cl-progreso-granizado-txt");
-      if (elProgTxt) elProgTxt.textContent = "Tienes " + ptsActuales.toLocaleString("es-CO") + " / " + ptsParaGranizado + " pts (" + pct + "%)";
-
-      var elProgStatus = document.getElementById("cl-progreso-granizado-status");
-      if (elProgStatus) {
-        if (ptsActuales >= ptsParaGranizado) {
-          elProgStatus.textContent = "✨ ¡Listo para reclamar!";
-          elProgStatus.style.color = "#10B981";
-        } else {
-          var faltan = ptsParaGranizado - ptsActuales;
-          elProgStatus.textContent = "Te faltan " + faltan + " pts";
-          elProgStatus.style.color = "#FFB703";
-        }
-      }
-
-      var elDescEquiv = document.getElementById("cl-desc-equiv-txt");
-      if (elDescEquiv) elDescEquiv.textContent = "1 punto = $" + valPunto + " COP (Mínimo " + minPuntos + " pts)";
-
-      var elDescAhorro = document.getElementById("cl-desc-ahorro-txt");
-      if (elDescAhorro) elDescAhorro.textContent = fmt(ptsActuales * valPunto);
-
+      renderizarCatalogoPremiosModal();
       autoRellenarCheckoutCliente(cl);
       refrescarEstadoJuegosCliente();
-      inicializarJuegosVistaPrincipal();
 
     } else {
       document.body.classList.remove("cliente-vip-activo");
-      if (secJuegos) secJuegos.style.display = "none";
 
       if (btnClub) btnClub.classList.remove("nav-club-vip");
       if (iconNav) iconNav.textContent = "🎁";
-      if (labelNav) labelNav.textContent = "GraniPoints";
+      if (labelNav) labelNav.textContent = "Premios & Club";
       if (badgeNav) badgeNav.style.display = "none";
+      if (badgeHeader) badgeHeader.style.display = "none";
 
       if (heroBanner) heroBanner.classList.remove("hgb-vip-mode");
       if (hgbSparkle) hgbSparkle.textContent = "🎁";
       if (hgbText) {
         var num = (GraniClubState.configPublica && GraniClubState.configPublica.diasIntervaloIntentos) || 1;
         if (num > 1) {
-          hgbText.innerHTML = '<b>¡Gana con GraniPoints!</b> Únete al Club, gira la <b>Ruleta Glacial</b> o juega <b>Raspa y Gana</b> cada <b>' + num + ' días</b> para acumular puntos y reclamar granizados gratis.';
+          hgbText.innerHTML = '<b>¡Gana con GraniPoints!</b> Únete al Club, gira la <b>Ruleta Glacial</b> o juega <b>Raspa y Gana</b> cada <b>' + num + ' días</b> para acumular puntos y reclamar premios gratis.';
         } else {
-          hgbText.innerHTML = '<b>¡Gana con GraniPoints!</b> Únete al Club, gira la <b>Ruleta Glacial</b> o juega <b>Raspa y Gana</b> para acumular puntos y reclamar granizados gratis.';
+          hgbText.innerHTML = '<b>¡Gana con GraniPoints!</b> Únete al Club, gira la <b>Ruleta Glacial</b> o juega <b>Raspa y Gana</b> para acumular puntos y reclamar premios gratis.';
         }
       }
       if (hgbAction) {
         hgbAction.className = "hgb-action";
-        hgbAction.textContent = "¡Jugar Ahora! ➔";
+        hgbAction.textContent = "¡Ver Premios! ➔";
+        hgbAction.onclick = function() { abrirModalPremios("premios"); };
       }
 
       if (viewAuth) viewAuth.style.display = "block";
       if (viewPerfil) viewPerfil.style.display = "none";
+
+      renderizarTeaserPremiosAuth();
     }
   }
+
+  // ==========================================================
+  // CENTRO DE PREMIOS RECLAMABLES POR PUNTOS DE STOCK
+  // ==========================================================
+  window.abrirModalPremios = function (tab) {
+    var modal = document.getElementById("modal-graniclub");
+    if (!modal) return;
+    modal.classList.add("active");
+    actualizarUIPerfilCliente();
+    cambiarTabModalPremios(tab || "premios");
+  };
+
+  window.cambiarTabModalPremios = function (tab) {
+    var tabs = ["premios", "juegos", "historial", "cuenta"];
+    tabs.forEach(function (t) {
+      var btn = document.getElementById("btn-tab-" + t);
+      var pane = document.getElementById("pane-" + t);
+      if (btn) {
+        if (t === tab) {
+          btn.style.background = "linear-gradient(135deg, #FFB703, #FB8500)";
+          btn.style.color = "#051A10";
+        } else {
+          btn.style.background = "transparent";
+          btn.style.color = "#FFF";
+        }
+      }
+      if (pane) {
+        pane.style.display = (t === tab) ? "block" : "none";
+      }
+    });
+
+    if (tab === "premios") {
+      renderizarCatalogoPremiosModal();
+    } else if (tab === "juegos") {
+      cambiarTabJuegoVip("ruleta");
+      if (typeof sincronizarEstadoJuegosCliente === "function") {
+        sincronizarEstadoJuegosCliente();
+      }
+    } else if (tab === "historial") {
+      if (typeof window.cargarHistorialCliente === "function") {
+        window.cargarHistorialCliente();
+      }
+    }
+  };
+
+  window.renderizarCatalogoPremiosModal = function () {
+    var cont = document.getElementById("grid-premios-catalogo-modal");
+    if (!cont) return;
+
+    var prods = (rawCatalog && rawCatalog.granizados) || [];
+    var premios = prods.filter(function (g) {
+      return g.esPremio === true && g.activo !== false;
+    });
+
+    if (premios.length === 0) {
+      cont.innerHTML =
+        '<div style="grid-column: 1/-1; text-align: center; padding: 34px 20px; background: rgba(0,0,0,0.25); border-radius: 14px; border: 1px dashed rgba(255,183,3,0.3);">' +
+        '<span style="font-size: 2.2rem; display: block; margin-bottom: 8px;">🎁</span>' +
+        '<strong style="color: #FFF; font-size: 0.95rem; display:block;">Catálogo de Premios en Preparación</strong>' +
+        '<p style="color: var(--mut); font-size: 0.8rem; margin: 6px 0 0 0;">El administrador está configurando los productos de stock que podrás reclamar gratis con tus GraniPoints.</p>' +
+        '</div>';
+      return;
+    }
+
+    var cl = GraniClubState.cliente || { granipoints: 0 };
+    var misPuntos = cl.granipoints || 0;
+
+    cont.innerHTML = premios.map(function (p) {
+      var ptsReq = p.puntosCanje || 100;
+      var puedeReclamar = misPuntos >= ptsReq;
+      var stock = p.stockDisponible !== undefined ? p.stockDisponible : 99;
+      var agotoStock = stock <= 0;
+      var pct = Math.min(100, Math.round((misPuntos / ptsReq) * 100));
+      var img = p.imagenUrl || "/img/granifresh-logo.jpg";
+      var aj = p.ajusteImagen || {};
+      var fit = aj.fit || "cover";
+      var zoom = aj.zoom || 1.0;
+      var posX = aj.posX !== undefined ? aj.posX : 50;
+      var posY = aj.posY !== undefined ? aj.posY : 50;
+
+      var btnHtml = "";
+      if (agotoStock) {
+        btnHtml = '<button type="button" class="premio-btn-disabled" disabled>⚠️ Sin Stock Temporal</button>';
+      } else if (puedeReclamar) {
+        btnHtml = '<button type="button" class="premio-btn-claim" onclick="reclamarPremioCliente(\'' + p.id + '\')">🎁 Reclamar Gratis</button>';
+      } else {
+        var faltan = ptsReq - misPuntos;
+        btnHtml = '<button type="button" class="premio-btn-disabled" disabled>🔒 Faltan ' + faltan + ' pts</button>';
+      }
+
+      var barColor = puedeReclamar ? "linear-gradient(90deg, #10B981, #34D399)" : "linear-gradient(90deg, #FFB703, #FB8500)";
+
+      return (
+        '<div class="premio-card-item">' +
+        '<div class="premio-card-img-wrap">' +
+        '<img src="' + escapeHtmlText(img) + '" alt="' + escapeHtmlText(p.nombre) + '" class="premio-card-img" style="object-fit:' + fit + '; transform:scale(' + zoom + '); object-position:' + posX + '% ' + posY + '%;">' +
+        '<span class="premio-stock-badge">' + (stock > 0 ? (stock + ' en stock') : 'Agotado') + '</span>' +
+        '</div>' +
+        '<div class="premio-card-info">' +
+        '<strong class="premio-card-name">' + escapeHtmlText(p.nombre) + '</strong>' +
+        '<div class="premio-card-price-row">' +
+        '<span class="premio-pts-tag">⭐ ' + ptsReq + ' pts</span>' +
+        '<small class="premio-free-tag">100% GRATIS</small>' +
+        '</div>' +
+        '<div class="premio-progress-track">' +
+        '<div class="premio-progress-bar" style="background: ' + barColor + '; width: ' + pct + '%;"></div>' +
+        '</div>' +
+        '<div class="premio-progress-labels">' +
+        '<span>' + misPuntos + ' / ' + ptsReq + ' pts</span>' +
+        '<span style="color:' + (puedeReclamar ? '#34D399' : '#FFB703') + '; font-weight:800;">' + pct + '%</span>' +
+        '</div>' +
+        btnHtml +
+        '</div>' +
+        '</div>'
+      );
+    }).join("");
+  };
+
+  window.renderizarTeaserPremiosAuth = function () {
+    var cont = document.getElementById("auth-premios-teaser");
+    if (!cont) return;
+
+    var prods = (rawCatalog && rawCatalog.granizados) || [];
+    var premios = prods.filter(function (g) {
+      return g.esPremio === true && g.activo !== false;
+    });
+
+    if (premios.length === 0) {
+      cont.innerHTML = '<small style="color:var(--mut);">Cargando catálogo de premios...</small>';
+      return;
+    }
+
+    cont.innerHTML = premios.map(function (p) {
+      var img = p.imagenUrl || "/img/granifresh-logo.jpg";
+      var pts = p.puntosCanje || 100;
+      return (
+        '<div style="flex:0 0 115px; background:rgba(0,0,0,0.4); border:1px solid rgba(255,183,3,0.25); border-radius:10px; padding:6px; text-align:center;">' +
+        '<img src="' + escapeHtmlText(img) + '" style="width:100%; height:62px; object-fit:cover; border-radius:6px; margin-bottom:4px;">' +
+        '<div style="font-size:0.75rem; color:#FFF; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + escapeHtmlText(p.nombre) + '</div>' +
+        '<small style="color:#FFB703; font-weight:800; font-size:0.72rem;">⭐ ' + pts + ' pts</small>' +
+        '</div>'
+      );
+    }).join("");
+  };
+
+  window.reclamarPremioCliente = async function (granizadoId) {
+    if (!GraniClubState.token || !GraniClubState.cliente) {
+      window.showToast("Inicia sesión para reclamar tu premio", "warning");
+      cambiarAuthTab("login");
+      return;
+    }
+
+    var prods = (rawCatalog && rawCatalog.granizados) || [];
+    var p = prods.find(function (x) { return x.id === granizadoId; });
+    if (!p) return;
+
+    var ptsReq = p.puntosCanje || 100;
+    if ((GraniClubState.cliente.granipoints || 0) < ptsReq) {
+      window.showToast("Puntos insuficientes para este premio", "warning");
+      return;
+    }
+
+    if (!confirm("¿Deseas canjear " + ptsReq + " GraniPoints por \"" + p.nombre + "\" 100% GRATIS? Se agregará a tu carrito de inmediato.")) {
+      return;
+    }
+
+    try {
+      var res = await fetch("/api/cliente/reclamar-premio", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + GraniClubState.token
+        },
+        body: JSON.stringify({ granizadoId: granizadoId })
+      });
+
+      var data = await res.json();
+      if (!res.ok || !data.exito) {
+        window.showToast(data.error || "No se pudo reclamar el premio", "error");
+        return;
+      }
+
+      // Actualizar saldo del cliente
+      GraniClubState.cliente.granipoints = data.saldoPuntos;
+      actualizarUIPerfilCliente();
+
+      // Agregar al carrito como item gratis $0 COP
+      var itemPremio = {
+        id: p.id,
+        n: p.nombre + " 🎁 (Premio)",
+        nombre: p.nombre + " 🎁 (Premio)",
+        tamano: "12oz",
+        p: 0,
+        precio: 0,
+        precioOriginal: p.precioBase || 13000,
+        qty: 1,
+        cantidad: 1,
+        escarchado: "Natural",
+        toppings: [],
+        notas: "🎁 PREMIO RECLAMADO CON PUNTOS (GRATIS)",
+        esPremio: true,
+        puntosCanjeados: data.puntosCanjeados || ptsReq,
+        img: p.imagenUrl || ""
+      };
+
+      cart.push(itemPremio);
+      upd();
+
+      if (typeof lanzarConfetiCelebracion === "function") {
+        lanzarConfetiCelebracion();
+      }
+
+      window.showToast("¡Felicidades! Reclamaste \"" + p.nombre + "\" gratis 🎁. Ya está en tu carrito.", "success");
+
+      // Cerrar modal de premios y abrir el carrito con el premio de inmediato
+      cerrarModales();
+      setTimeout(function () {
+        abrirCheckout(1);
+      }, 250);
+
+    } catch (e) {
+      console.error("Error al reclamar premio:", e);
+      window.showToast("Error de conexión al reclamar el premio", "error");
+    }
+  };
+
+  window.sincronizarEstadoJuegosCliente = async function () {
+    await refrescarEstadoJuegosCliente();
+    if (typeof inicializarJuegosVistaPrincipal === "function") {
+      await inicializarJuegosVistaPrincipal();
+    }
+  };
 
   async function refrescarEstadoJuegosCliente() {
     if (!GraniClubState.token) return;
@@ -2051,6 +3235,11 @@
             bModalResumen.style.color = "#A7F3D0";
           }
         }
+
+        var cntR = document.getElementById("tab-counter-ruleta");
+        if (cntR) cntR.textContent = totG;
+        var cntP = document.getElementById("tab-counter-raspa");
+        if (cntP) cntP.textContent = totR;
 
         var txtIntRul = document.getElementById("ruleta-intentos-txt");
         if (txtIntRul) {
@@ -2281,28 +3470,61 @@
     }
   }
 
-  window.obtenerUbicacionGPSRegistro = function () {
+  window.obtenerUbicacionGPSRegistro = function (elBtn) {
+    var btn = elBtn || (window.event && window.event.target ? window.event.target.closest("button") : null);
+    var oldText = btn ? btn.innerHTML : "📍 Usar mi GPS";
+    if (btn) {
+      btn.innerHTML = "⏳ Conectando GPS...";
+      btn.disabled = true;
+    }
+
+    function restaurarBoton() {
+      if (btn) {
+        btn.innerHTML = oldText;
+        btn.disabled = false;
+      }
+    }
+
     if (!navigator.geolocation) {
-      alert("Tu navegador no soporta geolocalización.");
+      restaurarBoton();
+      if (window.showToast) window.showToast("Tu navegador no soporta GPS. Escribe tu dirección manualmente 📝", "warning");
       return;
     }
-    navigator.geolocation.getCurrentPosition(function (pos) {
-      var lat = pos.coords.latitude;
-      var lng = pos.coords.longitude;
-      var elLat = document.getElementById("cl-reg-lat");
-      var elLng = document.getElementById("cl-reg-lng");
-      if (elLat) elLat.value = lat.toFixed(6);
-      if (elLng) elLng.value = lng.toFixed(6);
-      if (clienteRegMap && clienteRegMarker) {
-        clienteRegMap.setView([lat, lng], 17);
-        clienteRegMarker.setLatLng([lat, lng]);
-        clienteRegMarker.setPopupContent('<b style="color:#10B981;">📍 Tu Ubicación GPS Actual</b>').openPopup();
-      }
-      reverseGeocodeRegistro(lat, lng);
-      if (window.showToast) window.showToast("Ubicación GPS establecida 📍", "success");
-    }, function (err) {
-      alert("No pudimos acceder a tu GPS. Por favor escribe tu dirección.");
-    }, { enableHighAccuracy: true, timeout: 8000 });
+
+    navigator.geolocation.getCurrentPosition(
+      function (pos) {
+        var lat = pos.coords.latitude;
+        var lng = pos.coords.longitude;
+        var elLat = document.getElementById("cl-reg-lat");
+        var elLng = document.getElementById("cl-reg-lng");
+        if (elLat) elLat.value = Number(lat).toFixed(6);
+        if (elLng) elLng.value = Number(lng).toFixed(6);
+        if (clienteRegMap && clienteRegMarker) {
+          clienteRegMap.setView([lat, lng], 17);
+          clienteRegMarker.setLatLng([lat, lng]);
+          clienteRegMarker.setPopupContent('<b style="color:#10B981;">📍 Tu Ubicación GPS Real</b>').openPopup();
+          clienteRegMap.invalidateSize();
+        }
+        reverseGeocodeRegistro(lat, lng);
+        if (btn) {
+          btn.innerHTML = "✅ ¡Ubicado!";
+          setTimeout(function () {
+            btn.innerHTML = oldText;
+            btn.disabled = false;
+          }, 2200);
+        }
+        if (window.showToast) window.showToast("Ubicación GPS establecida con éxito 🎯", "success");
+      },
+      function (err) {
+        restaurarBoton();
+        if (err.code === 1) {
+          if (window.showToast) window.showToast("Permiso de GPS no concedido. Por favor escribe tu dirección 📝", "warning");
+        } else {
+          if (window.showToast) window.showToast("No pudimos conectar con el GPS. Por favor escribe tu dirección 📝", "info");
+        }
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
   };
 
   window.registrarCliente = async function (e) {
@@ -2458,6 +3680,17 @@
     if (grid) {
       grid.setAttribute("data-active-tab", tab);
     }
+    var cardR = document.getElementById("card-game-ruleta");
+    var cardP = document.getElementById("card-game-raspa");
+    if (cardR && cardP) {
+      if (tab === "ruleta") {
+        cardR.style.display = "block";
+        cardP.style.display = "none";
+      } else {
+        cardR.style.display = "none";
+        cardP.style.display = "block";
+      }
+    }
     var btnR = document.getElementById("tab-btn-ruleta");
     var btnP = document.getElementById("tab-btn-raspa");
     if (btnR && btnP) {
@@ -2474,6 +3707,12 @@
         if (!GraniClubState.raspaPremioActual || GraniClubState.raspaCompletado) {
           prepararCanvasRaspaInicial();
         }
+      }, 50);
+    } else {
+      setTimeout(function () {
+        var est = GraniClubState.estadoJuegos;
+        var sectores = (est && est.premiosRuleta) || (GraniClubState.configPublica && GraniClubState.configPublica.premiosRuleta) || [];
+        dibujarRuletaGlacial(sectores, GraniClubState.ruletaAnguloActual || 0);
       }, 50);
     }
   };
@@ -3143,6 +4382,8 @@
   // CANJE DE PUNTOS EN EL CHECKOUT
   // ==========================================
   window.sincronizarCheckoutGraniPoints = function () {
+    var cardEl = document.getElementById("checkout-granipoints-card");
+    if (!cardEl) return;
     var boxLogueado = document.getElementById("co-box-cliente-logueado");
     var boxDeslogueado = document.getElementById("co-box-cliente-deslogueado");
     var elPuntosDisp = document.getElementById("co-puntos-disponibles-txt");
@@ -3418,15 +4659,392 @@
 
   window.cargarCatalogoPublico = cargarCatalogo;
 
+  // Escuchar cambios de resolución para aplicar encuadres Desktop vs Móvil al vuelo
+  var lastEsMobile = (window.innerWidth <= 768);
+  window.addEventListener('resize', function () {
+    var ahoraEsMobile = (window.innerWidth <= 768);
+    if (ahoraEsMobile !== lastEsMobile) {
+      lastEsMobile = ahoraEsMobile;
+      if (rawCatalog && rawCatalog.configuracion) {
+        actualizarHeroCarousel(rawCatalog.configuracion);
+      }
+      if (typeof renderCatalog === 'function') {
+        renderCatalog();
+      }
+    }
+  });
+
+  // Control y Eventos del Menú Lateral Hamburguesa
+  function abrirMenuDrawer() {
+    var drawer = document.getElementById("nav-drawer");
+    var backdrop = document.getElementById("nav-drawer-backdrop");
+    if (drawer) {
+      drawer.classList.add("active");
+      drawer.setAttribute("aria-hidden", "false");
+    }
+    if (backdrop) {
+      backdrop.classList.add("active");
+      backdrop.setAttribute("aria-hidden", "false");
+    }
+    document.body.style.overflow = "hidden";
+  }
+
+  function cerrarMenuDrawer() {
+    var drawer = document.getElementById("nav-drawer");
+    var backdrop = document.getElementById("nav-drawer-backdrop");
+    if (drawer) {
+      drawer.classList.remove("active");
+      drawer.setAttribute("aria-hidden", "true");
+    }
+    if (backdrop) {
+      backdrop.classList.remove("active");
+      backdrop.setAttribute("aria-hidden", "true");
+    }
+    document.body.style.overflow = "";
+  }
+
+  window.abrirMenuDrawer = abrirMenuDrawer;
+  window.cerrarMenuDrawer = cerrarMenuDrawer;
+
+  function initHamburgerDrawerEvents() {
+    var btnOpen = document.getElementById("btn-hamburger-menu");
+    var btnClose = document.getElementById("btn-close-nav-drawer");
+    var backdrop = document.getElementById("nav-drawer-backdrop");
+
+    if (btnOpen) btnOpen.addEventListener("click", abrirMenuDrawer);
+    if (btnClose) btnClose.addEventListener("click", cerrarMenuDrawer);
+    if (backdrop) backdrop.addEventListener("click", cerrarMenuDrawer);
+
+    // Cerrar al presionar Escape
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") {
+        cerrarMenuDrawer();
+      }
+    });
+
+    // Cerrar al hacer clic en cualquier enlace interno de navegación
+    var drawerLinks = document.querySelectorAll(".drawer-nav-list a");
+    drawerLinks.forEach(function (link) {
+      link.addEventListener("click", function () {
+        cerrarMenuDrawer();
+      });
+    });
+  }
+
+  // ==========================================================
+  // 18. SERVICIOS & EVENTOS (ALQUILER DE MÁQUINAS Y CATERING)
+  // ==========================================================
+  var defaultServicios = [
+    {
+      id: "6b09afa78a7b44334c9f57b9",
+      nombre: "Alquiler de Máquinas Granizadoras",
+      descripcion: "Llevamos la experiencia glacial de fruta 100% natural a tus momentos más memorables. Alquila nuestras máquinas granizadoras profesionales para eventos, bodas, fiestas y catering empresarial en Cartagena.",
+      precioTexto: "Desde $180.000 COP",
+      caracteristicas: [
+        "Máquina profesional sub-cero doble o triple tolva",
+        "Instalación, puesta a punto y transporte en Cartagena",
+        "Asesoría completa en mezclas y recetas de fruta natural",
+        "Soporte técnico dedicado durante todo tu evento"
+      ],
+      imagenUrl: "",
+      ajusteImagen: { fit: "cover", zoom: 1, posX: 50, posY: 50 }
+    }
+  ];
+  var listaServiciosPublicos = defaultServicios.slice();
+
+  async function cargarServiciosPublicos() {
+    var cont = document.getElementById("grid-servicios-publicos");
+    if (!cont) return;
+
+    // Hidratación instantánea desde caché local para evitar esperas visuales
+    try {
+      var cachedServ = localStorage.getItem("granifresh_cache_servicios");
+      if (cachedServ && (!listaServiciosPublicos || listaServiciosPublicos.length === 0)) {
+        var parsedServ = JSON.parse(cachedServ);
+        if (parsedServ && Array.isArray(parsedServ) && parsedServ.length > 0) {
+          listaServiciosPublicos = parsedServ;
+          renderizarServiciosPublicos(listaServiciosPublicos);
+        }
+      }
+    } catch (e) { }
+
+    // Si aún no hay servicios en la lista, asegurar que se rendericen los por defecto
+    if (!listaServiciosPublicos || listaServiciosPublicos.length === 0) {
+      listaServiciosPublicos = defaultServicios.slice();
+      renderizarServiciosPublicos(listaServiciosPublicos);
+    }
+
+    try {
+      var res = await fetch("/api/public/servicios?_t=" + Date.now());
+      if (res.ok) {
+        listaServiciosPublicos = await res.json();
+        try { localStorage.setItem("granifresh_cache_servicios", JSON.stringify(listaServiciosPublicos)); } catch (e) { }
+        renderizarServiciosPublicos(listaServiciosPublicos);
+      } else if (rawCatalog && Array.isArray(rawCatalog.servicios) && rawCatalog.servicios.length > 0) {
+        listaServiciosPublicos = rawCatalog.servicios;
+        renderizarServiciosPublicos(listaServiciosPublicos);
+      }
+    } catch (err) {
+      console.warn("Aviso al cargar servicios públicos:", err);
+      if (rawCatalog && Array.isArray(rawCatalog.servicios) && rawCatalog.servicios.length > 0) {
+        listaServiciosPublicos = rawCatalog.servicios;
+        renderizarServiciosPublicos(listaServiciosPublicos);
+      }
+    }
+  }
+
+  function renderizarServiciosPublicos(servicios) {
+    var cont = document.getElementById("grid-servicios-publicos");
+    var sec = document.getElementById("servicios");
+    if (!cont) return;
+
+    if (!servicios || servicios.length === 0) {
+      if (!catalogoCargadoRemoto) {
+        if (!cont.querySelector(".skeleton-servicio-card")) {
+          cont.innerHTML = generarSkeletonsServiciosHtml(2);
+        }
+      } else {
+        if (sec) sec.style.display = "none";
+        cont.innerHTML = "";
+      }
+      return;
+    }
+    if (sec) sec.style.display = "";
+
+    cont.innerHTML = servicios.map(function (s) {
+      var feats = Array.isArray(s.caracteristicas) ? s.caracteristicas : [];
+      var featsHtml = feats.map(function (f) {
+        return '<li class="servicio-feature-item"><span class="feat-icon">✓</span> <span>' + escapeHtmlText(f) + '</span></li>';
+      }).join('');
+
+      var config = getAjusteImagenActivo(s.ajusteImagen);
+      var imgStyle = "object-fit:" + config.fit + "; object-position:" + config.posX + "% " + config.posY + "%; transform:scale(" + config.zoom + ") translateZ(0); transform-origin:center center;";
+
+      var precioBadge = s.precioTexto ? '<div class="servicio-card-price-badge">' + escapeHtmlText(s.precioTexto) + '</div>' : '';
+      var imgUrl = s.imagenUrl || '/img/granifresh-logo.jpg';
+      var servDataAttr = encodeURIComponent(JSON.stringify({
+        id: s.id,
+        nombre: s.nombre,
+        precioTexto: s.precioTexto || '',
+        imagenUrl: imgUrl
+      }));
+
+      return '<div class="servicio-card" data-servicio-id="' + (s.id || '') + '">' +
+        '<div class="servicio-card-img-wrap">' +
+          '<img src="' + imgUrl + '" alt="' + escapeHtmlText(s.nombre) + '" class="servicio-card-img" style="' + imgStyle + '" loading="lazy" onerror="this.src=\'/img/granifresh-logo.jpg\'">' +
+          precioBadge +
+        '</div>' +
+        '<div class="servicio-card-body">' +
+          '<h3 class="servicio-card-title">' + escapeHtmlText(s.nombre) + '</h3>' +
+          (s.descripcion ? '<p class="servicio-card-desc">' + escapeHtmlText(s.descripcion) + '</p>' : '') +
+          '<ul class="servicio-card-features">' +
+            featsHtml +
+          '</ul>' +
+          '<button type="button" class="btn-cotizar-servicio" onclick="abrirModalCotizarServicioDesdeCard(\'' + servDataAttr + '\')">' +
+            '<span>🎉</span> Hacer solicitud y cotización' +
+          '</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    initCatalogMouseDrag();
+  }
+
+  window.abrirModalCotizarServicioDesdeCard = function (encodedData) {
+    try {
+      var data = JSON.parse(decodeURIComponent(encodedData));
+      abrirModalCotizarServicio(data.id, data.nombre, data.precioTexto, data.imagenUrl);
+    } catch (e) {
+      console.error("Error al abrir modal de cotización:", e);
+    }
+  };
+
+  window.abrirModalCotizarServicio = function (id, nombre, precioTexto, imagenUrl) {
+    var modal = document.getElementById("modal-cotizar-servicio");
+    if (!modal) return;
+
+    var inputId = document.getElementById("cotizar-servicio-id");
+    var inputNombre = document.getElementById("cotizar-servicio-nombre");
+    var subTitle = document.getElementById("cotizar-servicio-subtitulo");
+    var imgPrev = document.getElementById("cotizar-servicio-img-preview");
+    var nomPrev = document.getElementById("cotizar-servicio-nombre-preview");
+    var precPrev = document.getElementById("cotizar-servicio-precio-preview");
+
+    if (inputId) inputId.value = id || "";
+    if (inputNombre) inputNombre.value = nombre || "";
+    if (subTitle) subTitle.textContent = nombre || "Granifresh Eventos";
+    if (nomPrev) nomPrev.textContent = nombre || "Servicio Seleccionado";
+    if (precPrev) precPrev.textContent = precioTexto || "Cotización personalizada";
+    if (imgPrev) imgPrev.src = imagenUrl || "/img/granifresh-logo.jpg";
+
+    // Establecer fecha por defecto (mañana) y mínimo hoy
+    var inputFecha = document.getElementById("cotizar-fecha-evento");
+    if (inputFecha) {
+      var d = new Date();
+      d.setDate(d.getDate() + 1);
+      inputFecha.value = d.toISOString().split("T")[0];
+      inputFecha.min = new Date().toISOString().split("T")[0];
+    }
+
+    modal.classList.add("active");
+  };
+
+  window.enviarSolicitudServicio = async function (e) {
+    if (e && e.preventDefault) e.preventDefault();
+
+    var servicioId = document.getElementById("cotizar-servicio-id") ? document.getElementById("cotizar-servicio-id").value : "";
+    var servicioNombre = document.getElementById("cotizar-servicio-nombre") ? document.getElementById("cotizar-servicio-nombre").value : "Servicio Especial";
+    var nombre = document.getElementById("cotizar-cliente-nombre") ? document.getElementById("cotizar-cliente-nombre").value.trim() : "";
+    var telefono = document.getElementById("cotizar-cliente-telefono") ? document.getElementById("cotizar-cliente-telefono").value.trim() : "";
+    var fechaEvento = document.getElementById("cotizar-fecha-evento") ? document.getElementById("cotizar-fecha-evento").value.trim() : "";
+    var lugarEvento = document.getElementById("cotizar-lugar-evento") ? document.getElementById("cotizar-lugar-evento").value.trim() : "";
+    var descripcion = document.getElementById("cotizar-descripcion") ? document.getElementById("cotizar-descripcion").value.trim() : "";
+
+    if (!nombre || !telefono || !fechaEvento || !lugarEvento || !descripcion) {
+      if (window.showToast) window.showToast("Por favor completa todos los campos obligatorios.", "error");
+      else alert("Por favor completa todos los campos obligatorios.");
+      return;
+    }
+
+    var btnSubmit = document.getElementById("btn-enviar-cotizacion");
+    if (btnSubmit) {
+      btnSubmit.disabled = true;
+      btnSubmit.innerHTML = '<span>⏳</span> Registrando solicitud...';
+    }
+
+    try {
+      // 1. Guardar solicitud en la base de datos MongoDB
+      var payload = {
+        servicioId: servicioId,
+        servicioNombre: servicioNombre,
+        clienteNombre: nombre,
+        clienteTelefono: telefono,
+        fechaEvento: fechaEvento,
+        lugarEvento: lugarEvento,
+        descripcion: descripcion
+      };
+
+      try {
+        await fetch("/api/public/servicios/solicitud", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+      } catch (errPost) {
+        console.warn("Aviso al guardar solicitud en backend:", errPost);
+      }
+
+      // 2. Redireccionar al WhatsApp configurado en el panel administrativo
+      var adminPhone = "573013557467";
+      if (rawCatalog && rawCatalog.configuracion && rawCatalog.configuracion.whatsappPedidos) {
+        var numLimpio = String(rawCatalog.configuracion.whatsappPedidos).replace(/\D/g, "");
+        if (numLimpio) adminPhone = numLimpio;
+      }
+      if (!adminPhone.startsWith("57") && adminPhone.length === 10) {
+        adminPhone = "57" + adminPhone;
+      }
+
+      var msg = "🍧 *SOLICITUD DE COTIZACIÓN - SERVICIO GRANIFRESH* 🎉\n" +
+        "----------------------------------------\n" +
+        "✨ *Servicio:* " + servicioNombre + "\n" +
+        "👤 *Cliente:* " + nombre + "\n" +
+        "📞 *Teléfono:* " + telefono + "\n" +
+        "📅 *Fecha Evento:* " + fechaEvento + "\n" +
+        "📍 *Lugar / Barrio:* " + lugarEvento + "\n" +
+        "📝 *Detalles del Evento:* \n" + descripcion + "\n" +
+        "----------------------------------------\n" +
+        "_Enviado desde granifresh.co_";
+
+      var waUrl = "https://wa.me/" + adminPhone + "?text=" + encodeURIComponent(msg);
+
+      if (window.showToast) {
+        window.showToast("¡Solicitud registrada! Abriendo WhatsApp...", "success");
+      }
+
+      setTimeout(function () {
+        if (typeof window.cerrarModales === "function") window.cerrarModales();
+        var form = document.getElementById("form-cotizar-servicio");
+        if (form) form.reset();
+        window.open(waUrl, "_blank");
+      }, 700);
+
+    } catch (err) {
+      console.error("Error al procesar solicitud:", err);
+      if (window.showToast) window.showToast("Error de conexión. Inténtalo de nuevo.", "error");
+    } finally {
+      if (btnSubmit) {
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = '<span>📲</span> Enviar Solicitud por WhatsApp';
+      }
+    }
+  };
+
+  window.cargarServiciosPublicos = cargarServiciosPublicos;
+
   // Inicializar
   document.addEventListener("DOMContentLoaded", function () {
-    renderCatalog();
+    // 0. Comprobar si hay caché válida con fotos reales completas (nunca pintar vasos vacíos o productos obsoletos)
+    try {
+      var cachedCat = localStorage.getItem("granifresh_cache_catalogo");
+      if (cachedCat) {
+        var parsedCat = JSON.parse(cachedCat);
+        if (parsedCat && Array.isArray(parsedCat.granizados) && parsedCat.granizados.length > 0) {
+          var todosTienenFoto = parsedCat.granizados.every(function (g) {
+            return g.imagenUrl && g.imagenUrl.trim() !== "";
+          });
+          if (todosTienenFoto) {
+            procesarDatosCatalogo(parsedCat);
+          }
+        }
+      }
+      var cachedServ = localStorage.getItem("granifresh_cache_servicios");
+      if (cachedServ && (!listaServiciosPublicos || listaServiciosPublicos.length === 0)) {
+        var parsedServ = JSON.parse(cachedServ);
+        if (parsedServ && Array.isArray(parsedServ) && parsedServ.length > 0) {
+          var servsTienenFoto = parsedServ.every(function (s) {
+            return s.imagenUrl && s.imagenUrl.trim() !== "";
+          });
+          if (servsTienenFoto) {
+            listaServiciosPublicos = parsedServ;
+            renderizarServiciosPublicos(listaServiciosPublicos);
+          }
+        }
+      }
+    } catch (e) { }
+
+    if (P && P.length > 0) {
+      renderCatalog();
+    }
     initAmbientCanvas();
+    initHeroCarouselEvents();
+    initHamburgerDrawerEvents();
+    if (window.renderizarSeccionNosotros) window.renderizarSeccionNosotros({});
     cargarCatalogo();
+    cargarServiciosPublicos();
     loadSavedCart();
     actualizarBotonFlotanteWhatsapp();
     if (window.aplicarColoresGranizadoHero) window.aplicarColoresGranizadoHero();
     if (window.inicializarGraniClub) window.inicializarGraniClub();
     evaluarMostrarPromoBienvenida();
+  });
+
+  // Sincronización instantánea entre pestañas o al reenfocar la ventana
+  window.addEventListener("storage", function (e) {
+    if (e.key === "granifresh_cache_catalogo" && e.newValue) {
+      try {
+        var data = JSON.parse(e.newValue);
+        if (data) procesarDatosCatalogo(data);
+      } catch (err) { }
+    }
+  });
+  window.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") {
+      cargarCatalogo(true);
+      cargarServiciosPublicos();
+    }
+  });
+  window.addEventListener("focus", function () {
+    cargarCatalogo(true);
+    cargarServiciosPublicos();
   });
 })();

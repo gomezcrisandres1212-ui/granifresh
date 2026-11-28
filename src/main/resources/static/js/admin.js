@@ -9,12 +9,7 @@ const AdminState = {
     token: localStorage.getItem('frost_admin_token') || null,
     pedidos: [],
     granizados: [],
-    categorias: JSON.parse(localStorage.getItem('grani_admin_categorias') || 'null') || [
-        { slug: 'tropical', nombre: '🥭 Tropicales', tipo: 'Granizado' },
-        { slug: 'berries', nombre: '🍓 Frutos Rojos', tipo: 'Granizado' },
-        { slug: 'citrus', nombre: '🍋 Cítricos & Exóticos', tipo: 'Granizado' },
-        { slug: 'especial', nombre: '⭐ Especiales Frappé', tipo: 'Especial' }
-    ],
+    categorias: JSON.parse(localStorage.getItem('grani_admin_categorias') || '[]'),
     configuracion: {},
     kpis: {},
     pestañaActiva: 'dashboard',
@@ -24,7 +19,28 @@ const AdminState = {
     busquedaGranizado: '',
     busquedaHistorial: '',
     admins: [],
-    pollingTimer: null
+    servicios: [],
+    solicitudesServicios: [],
+    pollingTimer: null,
+    dispositivoCalibracionProducto: 'desktop',
+    ajusteProdTemp: {
+        desktop: { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 },
+        mobile: { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 }
+    },
+    dispositivoCalibracionHero: 'desktop',
+    heroAjusteDesktop: { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 },
+    heroAjusteMobile: { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 },
+    // Módulo Punto de Venta (POS)
+    posTicket: {
+        items: [],
+        metodoPago: 'EFECTIVO',
+        pagaCon: 0,
+        clienteTel: '',
+        clienteNombre: 'Cliente Mostrador'
+    },
+    posFiltroCat: 'TODOS',
+    posFiltroBusqueda: '',
+    posUltimoPedido: null
 };
 
 // Formato de moneda colombiana
@@ -90,6 +106,11 @@ function initAdminEvents() {
 
                     // 2. Abrir panel admin de inmediato con transición fluida
                     document.getElementById('admin-view').classList.add('active');
+                    document.body.classList.add('admin-active');
+                    const cNav = document.getElementById('client-store-nav');
+                    if (cNav) cNav.style.display = 'none';
+                    const promoEl = document.querySelector('.promo');
+                    if (promoEl) promoEl.style.display = 'none';
                     cambiarPestanaAdmin(AdminState.pestañaActiva || 'dashboard');
                     iniciarAdminPolling();
 
@@ -122,6 +143,15 @@ function initAdminEvents() {
             localStorage.removeItem('frost_admin_token');
             AdminState.token = null;
             document.getElementById('admin-view').classList.remove('active');
+            document.body.classList.remove('admin-active');
+            const cNavBack = document.getElementById('client-store-nav');
+            if (cNavBack) cNavBack.style.display = '';
+            const promoBack = document.querySelector('.promo');
+            if (promoBack) promoBack.style.display = '';
+            const cNavOut = document.getElementById('client-store-nav');
+            if (cNavOut) cNavOut.style.display = '';
+            const promoOut = document.querySelector('.promo');
+            if (promoOut) promoOut.style.display = '';
             const uInput = document.getElementById('admin-user-input');
             const pInput = document.getElementById('admin-pass-input');
             if (uInput) uInput.value = '';
@@ -136,6 +166,11 @@ function initAdminEvents() {
         btnVolver.addEventListener('click', () => {
             detenerAdminPolling();
             document.getElementById('admin-view').classList.remove('active');
+            document.body.classList.remove('admin-active');
+            const cNavBack = document.getElementById('client-store-nav');
+            if (cNavBack) cNavBack.style.display = '';
+            const promoBack = document.querySelector('.promo');
+            if (promoBack) promoBack.style.display = '';
         });
     }
 
@@ -243,17 +278,70 @@ function initAdminEvents() {
         }
     });
 
-    // Subida local de archivos de imagen con FileReader
+// Subida a Cloudinary
+window.subirArchivoACloudinary = async function(file, carpeta = 'general') {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('carpeta', carpeta);
+
+    const headers = {};
+    if (AdminState && AdminState.token) {
+        headers['Authorization'] = `Bearer ${AdminState.token}`;
+    }
+
+    const res = await fetch('/api/admin/upload-image', {
+        method: 'POST',
+        headers: headers,
+        body: formData
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+        throw new Error(data.mensaje || 'Error al subir imagen a Cloudinary');
+    }
+    return data.url;
+};
+
+    // Subida de archivos de imagen para Granizados (Cloudinary CDN)
     const fileInputGranizado = document.getElementById('granizado-form-file');
     if (fileInputGranizado) {
-        fileInputGranizado.addEventListener('change', (e) => {
+        fileInputGranizado.addEventListener('change', async (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (file) {
+                if (window.showToast) window.showToast('☁️ Subiendo foto del producto a Cloudinary...', 'info');
+                try {
+                    const url = await window.subirArchivoACloudinary(file, 'productos');
+                    const inputImgUrl = document.getElementById('granizado-form-img');
+                    if (inputImgUrl) inputImgUrl.value = url;
+                    window.actualizarPreviewCliente();
+                    if (window.showToast) window.showToast('✅ ¡Foto subida a Cloudinary con éxito!', 'success');
+                } catch (err) {
+                    console.warn('Fallo subida Cloudinary, usando vista local:', err);
+                    if (window.showToast) window.showToast(err.message, 'warning');
+                    const reader = new FileReader();
+                    reader.onload = function (evt) {
+                        const inputImgUrl = document.getElementById('granizado-form-img');
+                        if (inputImgUrl) inputImgUrl.value = evt.target.result;
+                        window.actualizarPreviewCliente();
+                    };
+                    reader.readAsDataURL(file);
+                }
+            }
+        });
+    }
+
+    // Subida local de archivo para la Portada Hero
+    const fileInputHero = document.getElementById('cfg-hero-file');
+    if (fileInputHero) {
+        fileInputHero.addEventListener('change', (e) => {
             const file = e.target.files && e.target.files[0];
             if (file) {
                 const reader = new FileReader();
                 reader.onload = function (evt) {
-                    const inputImgUrl = document.getElementById('granizado-form-img');
-                    if (inputImgUrl) inputImgUrl.value = evt.target.result;
-                    window.actualizarPreviewCliente();
+                    const urlInput = document.getElementById('cfg-hero-img-url');
+                    if (urlInput) urlInput.value = evt.target.result;
+                    const preview = document.getElementById('cfg-hero-preview');
+                    if (preview) preview.src = evt.target.result;
                 };
                 reader.readAsDataURL(file);
             }
@@ -312,6 +400,11 @@ window.abrirPanelAdmin = async function () {
 
     // 1. Mostrar de inmediato el panel para respuesta instantánea
     document.getElementById('admin-view').classList.add('active');
+    document.body.classList.add('admin-active');
+    const cNavIn = document.getElementById('client-store-nav');
+    if (cNavIn) cNavIn.style.display = 'none';
+    const promoIn = document.querySelector('.promo');
+    if (promoIn) promoIn.style.display = 'none';
     cambiarPestanaAdmin(AdminState.pestañaActiva || 'dashboard');
     iniciarAdminPolling();
 
@@ -321,6 +414,11 @@ window.abrirPanelAdmin = async function () {
             localStorage.removeItem('frost_admin_token');
             AdminState.token = null;
             document.getElementById('admin-view').classList.remove('active');
+            document.body.classList.remove('admin-active');
+            const cNavBack = document.getElementById('client-store-nav');
+            if (cNavBack) cNavBack.style.display = '';
+            const promoBack = document.querySelector('.promo');
+            if (promoBack) promoBack.style.display = '';
             abrirModalLoginAdmin();
             return;
         }
@@ -331,6 +429,7 @@ window.abrirPanelAdmin = async function () {
 
     } catch (e) {
         document.getElementById('admin-view').classList.remove('active');
+        document.body.classList.remove('admin-active');
         abrirModalLoginAdmin();
     }
 };
@@ -395,6 +494,7 @@ function cambiarPestanaAdmin(tabName) {
     });
 
     if (tabName === 'dashboard') cargarDashboard();
+    else if (tabName === 'pos') cargarPosAdmin();
     else if (tabName === 'pedidos') cargarPedidosAdmin();
     else if (tabName === 'catalogo') cargarGranizadosAdmin();
     else if (tabName === 'historial') cargarHistorialAdmin();
@@ -410,6 +510,9 @@ function cambiarPestanaAdmin(tabName) {
     }
     else if (tabName === 'juegos') {
         cargarConfigJuegosAdmin();
+    }
+    else if (tabName === 'servicios') {
+        cargarServiciosAdmin();
     }
 }
 
@@ -470,6 +573,12 @@ function renderizarKPIsDashboard(kpis) {
     const elTicket = document.getElementById('kpi-ticket-promedio');
     if (elTicket) elTicket.textContent = `Ticket: ${fmtMoney(ticketPromedio)}`;
 
+    const elVentasHoyLocal = document.getElementById('kpi-ventas-hoy-local');
+    if (elVentasHoyLocal) elVentasHoyLocal.textContent = `🏪 Local: ${fmtMoney(kpis.ventasHoyLocal || 0)}`;
+
+    const elVentasHoyDomi = document.getElementById('kpi-ventas-hoy-domi');
+    if (elVentasHoyDomi) elVentasHoyDomi.textContent = `🛵 Domicilios: ${fmtMoney(kpis.ventasHoyDomicilio || 0)}`;
+
     // 2. Ventas Totales y Mes
     const elVentasTotales = document.getElementById('kpi-ventas-totales');
     if (elVentasTotales) elVentasTotales.textContent = fmtMoney(kpis.ventasTotales || 0);
@@ -479,6 +588,29 @@ function renderizarKPIsDashboard(kpis) {
 
     const elTotalCount = document.getElementById('kpi-total-pedidos-count');
     if (elTotalCount) elTotalCount.textContent = `${kpis.totalPedidos || AdminState.pedidos.length} órdenes`;
+
+    const elVentasTotLocal = document.getElementById('kpi-ventas-totales-local');
+    if (elVentasTotLocal) elVentasTotLocal.textContent = `🏪 Local: ${fmtMoney(kpis.ventasTotalesLocal || 0)}`;
+
+    const elVentasTotDomi = document.getElementById('kpi-ventas-totales-domi');
+    if (elVentasTotDomi) elVentasTotDomi.textContent = `🛵 Web: ${fmtMoney(kpis.ventasTotalesDomicilio || 0)}`;
+
+    // 2.1 Caja Mostrador Hoy (Arqueo)
+    const elCajaHoy = document.getElementById('kpi-pos-caja-hoy');
+    if (elCajaHoy) elCajaHoy.textContent = fmtMoney(kpis.ventasHoyLocal || 0);
+
+    const elEfectivoSub = document.getElementById('kpi-pos-efectivo-sub');
+    if (elEfectivoSub) elEfectivoSub.textContent = `💵 Efectivo: ${fmtMoney(kpis.cajaHoyEfectivo || 0)}`;
+
+    const elDigitalSub = document.getElementById('kpi-pos-digital-sub');
+    if (elDigitalSub) elDigitalSub.textContent = `📱 Digital: ${fmtMoney(kpis.cajaHoyDigital || 0)}`;
+
+    // Header POS stats
+    const elPosStatPedidos = document.getElementById('pos-stat-pedidos-count');
+    if (elPosStatPedidos) elPosStatPedidos.textContent = kpis.pedidosHoyLocal || 0;
+
+    const elPosStatTotal = document.getElementById('pos-stat-total-hoy');
+    if (elPosStatTotal) elPosStatTotal.textContent = fmtMoney(kpis.ventasHoyLocal || 0);
 
     // 3. Pedidos Activos (Recibidos + En Preparación + En Camino)
     const activos = (kpis.pedidosPendientes || 0) + (kpis.pedidosEnPreparacion || 0) + (kpis.pedidosEnCamino || 0);
@@ -495,6 +627,16 @@ function renderizarKPIsDashboard(kpis) {
     const stockBajoCount = (AdminState.granizados || []).filter(g => (g.stockDisponible ?? 25) <= 10).length;
     const elStockAlerta = document.getElementById('kpi-stock-alerta-count');
     if (elStockAlerta) elStockAlerta.textContent = stockBajoCount;
+
+    // 4.1. Servicios & Eventos (Cotizaciones)
+    const servPendientes = kpis.solicitudesServiciosPendientes || 0;
+    const servTotal = kpis.totalSolicitudesServicios || 0;
+    const elServCount = document.getElementById('kpi-servicios-pendientes-count');
+    if (elServCount) elServCount.textContent = servPendientes;
+    const elServSub = document.getElementById('kpi-servicios-pendientes-sub');
+    if (elServSub) elServSub.textContent = `${servPendientes} pendiente${servPendientes !== 1 ? 's' : ''}`;
+    const elServTot = document.getElementById('kpi-servicios-total-count');
+    if (elServTot) elServTot.textContent = `${servTotal} cotizacion${servTotal !== 1 ? 'es' : ''}`;
 
     // 5. Resumen de Ventas con Gráfica de 7 Días (Imagen 4)
     renderizarResumenVentasDashboard(kpis);
@@ -605,7 +747,10 @@ function renderizarPedidosUrgentesDashboard() {
     container.innerHTML = solicitudesAccion.map(p => {
         const fecha = new Date(p.fechaCreacion);
         const horaStr = fecha.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        const itemsStr = (p.items || []).map(i => `${i.cantidad}x ${i.granizadoNombre || i.nombreGranizado || 'Granizado'} (${i.tamano || '12oz'})`).join(' · ');
+        const itemsStr = (p.items || []).map(i => {
+            const esPrem = i.esPremio || (i.puntosCanjeados && i.puntosCanjeados > 0);
+            return `${i.cantidad}x ${i.granizadoNombre || i.nombreGranizado || 'Granizado'} (${i.tamano || '12oz'})${esPrem ? ' [🎁 PREMIO]' : ''}`;
+        }).join(' · ');
 
         let telLimpio = (p.clienteTelefono || '').replace(/[^0-9]/g, '');
         if (!telLimpio.startsWith('57') && telLimpio.length === 10) telLimpio = '57' + telLimpio;
@@ -765,6 +910,23 @@ function actualizarBadgesNavegacion() {
         const countAdmins = (AdminState.admins && AdminState.admins.length) ? AdminState.admins.length : 1;
         badgeAdmins.textContent = countAdmins;
     }
+
+    // 6. Contador de Servicios & Eventos (Solicitudes de cotización pendientes)
+    const badgeServicios = document.getElementById('badge-nav-servicios');
+    if (badgeServicios) {
+        const pendientes = (AdminState.solicitudesServicios || []).filter(s => s.estado === 'PENDIENTE').length;
+        const total = (AdminState.servicios || []).length;
+        badgeServicios.textContent = pendientes > 0 ? `${pendientes} pend` : total;
+        if (pendientes > 0) {
+            badgeServicios.style.background = '#FFB703';
+            badgeServicios.style.color = '#04140B';
+            badgeServicios.style.boxShadow = '0 0 10px rgba(255, 183, 3, 0.5)';
+        } else {
+            badgeServicios.style.background = 'rgba(255, 255, 255, 0.12)';
+            badgeServicios.style.color = 'var(--mut)';
+            badgeServicios.style.boxShadow = 'none';
+        }
+    }
 }
 
 // ==========================================================
@@ -789,7 +951,9 @@ function actualizarConteosFiltrosPedidos() {
     const activos = p.filter(x => x.estado !== 'ENTREGADO' && x.estado !== 'CANCELADO');
     setTxt('count-order-todos', activos.length);
     setTxt('count-order-recibido', p.filter(x => x.estado === 'RECIBIDO' || x.estado === 'PENDIENTE_VALIDACION').length);
-    setTxt('count-order-prep', p.filter(x => x.estado === 'EN_PREPARACION').length);
+    if (document.getElementById('count-order-prep')) {
+        setTxt('count-order-prep', p.filter(x => x.estado === 'EN_PREPARACION').length);
+    }
     setTxt('count-order-camino', p.filter(x => x.estado === 'EN_CAMINO').length);
 }
 
@@ -840,23 +1004,21 @@ function renderizarTablaPedidos() {
         const fechaStr = fecha.toLocaleDateString([], { month: 'short', day: 'numeric' });
         const horaStr = fecha.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-        const itemsResumen = (p.items || []).map(it => `<b>${it.cantidad}x</b> ${it.granizadoNombre} <small style="color:var(--cy);">(${it.tamano || '12oz'})</small>`).join('<br>');
+        const itemsResumen = (p.items || []).map(it => {
+            const esPrem = it.esPremio || (it.puntosCanjeados && it.puntosCanjeados > 0);
+            const premBadge = esPrem ? ` <span style="background:rgba(255,183,3,0.18); color:#FFB703; border:1px solid rgba(255,183,3,0.4); padding:1px 6px; border-radius:4px; font-size:0.7rem; font-weight:800;">🎁 PREMIO (${it.puntosCanjeados || 100} pts)</span>` : '';
+            return `<b>${it.cantidad}x</b> ${it.granizadoNombre} <small style="color:var(--cy);">(${it.tamano || '12oz'})</small>${premBadge}`;
+        }).join('<br>');
 
         // Botón progresivo de estado: avanza solo al siguiente estado lógico
         let btnSiguiente = '';
         if (p.estado === 'PENDIENTE_VALIDACION') {
             btnSiguiente = `
-                <button onclick="cambiarEstadoPedido('${p.id}', 'RECIBIDO')" class="btn-step-next prep" style="background:#10B981;" title="Validar comprobante y pasar orden a cocina">
+                <button onclick="cambiarEstadoPedido('${p.id}', 'RECIBIDO')" class="btn-step-next prep" style="background:#10B981;" title="Validar comprobante y registrar orden">
                     ✅ Aprobar
                 </button>
             `;
-        } else if (p.estado === 'RECIBIDO') {
-            btnSiguiente = `
-                <button onclick="cambiarEstadoPedido('${p.id}', 'EN_PREPARACION')" class="btn-step-next prep" title="Iniciar batido artesanal en cocina">
-                    🧊 Iniciar Batido
-                </button>
-            `;
-        } else if (p.estado === 'EN_PREPARACION') {
+        } else if (p.estado === 'RECIBIDO' || p.estado === 'EN_PREPARACION') {
             btnSiguiente = `
                 <button onclick="cambiarEstadoPedido('${p.id}', 'EN_CAMINO')" class="btn-step-next route" title="Despachar en ruta con domiciliario express">
                     🛵 Despachar
@@ -926,10 +1088,10 @@ async function cambiarEstadoPedido(id, nuevoEstado) {
             let msgToast = `Pedido actualizado a ${nuevoEstado.replace('_', ' ')}`;
             if (nuevoEstado === 'ENTREGADO') {
                 msgToast = '🎉 Pedido entregado: Archivado en Historial & Auditoría';
-            } else if (nuevoEstado === 'EN_PREPARACION') {
-                msgToast = '🧊 Pedido en batido artesanal en cocina';
             } else if (nuevoEstado === 'EN_CAMINO') {
-                msgToast = '🛵 Pedido despachado en ruta con domiciliario';
+                msgToast = '🛵 Pedido despachado en ruta con domiciliario express';
+            } else if (nuevoEstado === 'RECIBIDO') {
+                msgToast = '📥 Pedido recibido y confirmado';
             }
             if (window.showToast) window.showToast(msgToast, 'success');
             await cargarPedidosAdmin();
@@ -972,8 +1134,7 @@ function notificarClienteWhatsApp(id) {
     if (!tel.startsWith('57') && tel.length === 10) tel = '57' + tel;
 
     const msgs = {
-        'RECIBIDO': `¡Hola ${pedido.clienteNombre}! 👋 En GRANIFRESH hemos recibido tu orden *${pedido.codigoPedido}*. Tus granizados 100% fruta natural entrarán a batido a -4°C de inmediato.`,
-        'EN_PREPARACION': `¡Hola ${pedido.clienteNombre}! 🥤 Tu orden *${pedido.codigoPedido}* está en batido artesanal con fruta pura en este instante. ¡Textura frappé glacial garantizada!`,
+        'RECIBIDO': `¡Hola ${pedido.clienteNombre}! 👋 En GRANIFRESH hemos recibido tu orden *${pedido.codigoPedido}*. Tus granizados 100% fruta natural están siendo preparados para entrega express.`,
         'EN_CAMINO': `¡Tu pedido va en camino! 🛵💨 El repartidor lleva tus granizados en maletín térmico antifusión. Código: *${pedido.codigoPedido}*. Tiempo estimado: unos ${pedido.tiempoEstimadoMinutos || 35} min.`,
         'ENTREGADO': `¡Que disfrutes tu granizado! ❄️🎉 Gracias por elegir GRANIFRESH. Fruta 100% natural sin jarabes artificiales.`
     };
@@ -990,15 +1151,26 @@ window.abrirModalDetallePedido = function (id) {
     document.getElementById('modal-ped-codigo').textContent = p.codigoPedido;
     const body = document.getElementById('modal-ped-body');
 
-    const itemsHtml = (p.items || []).map(it => `
-        <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px dashed rgba(255,255,255,0.1);">
+    const itemsHtml = (p.items || []).map(it => {
+        const esPrem = it.esPremio || (it.puntosCanjeados && it.puntosCanjeados > 0);
+        const precioBadge = esPrem
+            ? `<div style="text-align:right;">
+                   <strong style="color:#10B981; font-size:0.95rem;">$0 COP</strong>
+                   <span style="display:block; background:rgba(255,183,3,0.18); color:#FFB703; border:1px solid rgba(255,183,3,0.4); padding:2px 8px; border-radius:6px; font-size:0.72rem; font-weight:800; margin-top:2px;">🎁 Reclamado con ${it.puntosCanjeados || 100} pts</span>
+               </div>`
+            : `<strong style="color:var(--li);">${fmtMoney(it.precioUnitario * it.cantidad)}</strong>`;
+
+        return `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px dashed rgba(255,255,255,0.1); ${esPrem ? 'background:rgba(255,183,3,0.05); border-radius:8px; padding:8px 10px; margin:4px 0;' : ''}">
             <div>
                 <strong style="color:#fff;">${it.cantidad}x ${it.granizadoNombre}</strong>
                 <div style="font-size:0.8rem; color:var(--cy);">Tamaño: ${it.tamano || '12oz'} ${it.escarchado ? `· Escarchado: ${it.escarchado}` : ''}</div>
+                ${esPrem ? `<small style="color:#FFD166; font-weight:700;">🎁 Producto de stock canjeado 100% gratis con GraniPoints</small>` : ''}
             </div>
-            <strong style="color:var(--li);">${fmtMoney(it.precioUnitario * it.cantidad)}</strong>
+            ${precioBadge}
         </div>
-    `).join('');
+        `;
+    }).join('');
 
     body.innerHTML = `
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; background:rgba(255,255,255,0.03); padding:16px; border-radius:16px; border:1px solid rgba(255,255,255,0.08);">
@@ -1062,9 +1234,13 @@ async function cargarGranizadosAdmin() {
         AdminState.granizados = await res.json();
         await cargarCategoriasAdmin();
         renderizarTablaGranizados();
+        renderizarPremiosAdminEnJuegos();
         renderizarAlertasStockDashboard();
         renderizarCategoriasChipsAdmin();
         actualizarPreviewCliente();
+        if (typeof window.sincronizarProductosDesdeAdmin === 'function') {
+            window.sincronizarProductosDesdeAdmin(AdminState.granizados, AdminState.categorias);
+        }
         const badgeTotal = document.getElementById('badge-nav-total-productos');
         if (badgeTotal) badgeTotal.textContent = AdminState.granizados.length;
     } catch (err) {
@@ -1090,7 +1266,11 @@ window.cargarCategoriasAdmin = async function () {
     renderizarFiltrosInventarioAdmin();
 };
 
-// Renderizado de Chips de Categorías con conteos reales (Imagen 3)
+// ==========================================================
+// GESTIÓN DE SECCIONES Y CATEGORÍAS DEL CATÁLOGO
+// ==========================================================
+
+// Renderizado de Chips de Secciones con conteos reales
 window.renderizarCategoriasChipsAdmin = function () {
     const contenedor = document.getElementById('contenedor-chips-categorias');
     const selectCat = document.getElementById('granizado-form-tipo');
@@ -1099,17 +1279,20 @@ window.renderizarCategoriasChipsAdmin = function () {
     // Calcular conteos por categoría
     const conteos = {};
     (AdminState.granizados || []).forEach(g => {
-        const slug = (g.categoriaSlug || 'tropical').toLowerCase();
-        conteos[slug] = (conteos[slug] || 0) + 1;
+        const slug = (g.categoriaSlug || '').toLowerCase();
+        if (slug) conteos[slug] = (conteos[slug] || 0) + 1;
     });
 
-    contenedor.innerHTML = AdminState.categorias.map(cat => {
-        const count = conteos[cat.slug.toLowerCase()] || 0;
+    contenedor.innerHTML = (AdminState.categorias || []).map(cat => {
+        const slug = (cat.slug || '').toLowerCase();
+        const count = conteos[slug] || 0;
+        const nombre = cat.nombre || cat.slug || 'Sección';
+
         return `
-            <div class="cat-chip-pill">
-                <span>${cat.nombre}</span>
+            <div class="cat-chip-pill" data-slug="${cat.slug}">
+                <span>${nombre}</span>
                 <span class="cat-chip-count">(${count})</span>
-                <button type="button" class="btn-del-cat-chip" onclick="eliminarCategoriaAdmin('${cat.slug}')" title="Eliminar categoría ${cat.nombre}">
+                <button type="button" class="btn-del-cat-chip" onclick="eliminarCategoriaAdmin('${cat.slug}')" title="Eliminar sección ${nombre}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
                 </button>
             </div>
@@ -1119,8 +1302,9 @@ window.renderizarCategoriasChipsAdmin = function () {
     // Actualizar también el select del formulario si existe
     if (selectCat) {
         const valActual = selectCat.value;
-        selectCat.innerHTML = AdminState.categorias.map(cat => {
-            return `<option value="${cat.slug}">${cat.nombre}</option>`;
+        selectCat.innerHTML = (AdminState.categorias || []).map(cat => {
+            const nombre = cat.nombre || cat.slug || 'Sección';
+            return `<option value="${cat.slug}">${nombre}</option>`;
         }).join('');
         if (valActual && AdminState.categorias.some(c => c.slug === valActual)) {
             selectCat.value = valActual;
@@ -1136,7 +1320,8 @@ window.renderizarFiltrosInventarioAdmin = function () {
     const catActual = AdminState.filtroCategoriaGranizado || 'TODOS';
     let html = `<button class="filter-pill ${catActual === 'TODOS' ? 'active' : ''}" data-cat="TODOS">Todos</button>`;
     (AdminState.categorias || []).forEach(c => {
-        html += `<button class="filter-pill ${catActual === c.slug ? 'active' : ''}" data-cat="${c.slug}">${c.nombre}</button>`;
+        const nombre = c.nombre || c.slug || '';
+        html += `<button class="filter-pill ${catActual === c.slug ? 'active' : ''}" data-cat="${c.slug}">${nombre}</button>`;
     });
     html += `
         <button class="filter-pill ${catActual === 'STOCK_BAJO' ? 'active' : ''}" data-cat="STOCK_BAJO">⚠️ Stock Bajo (&lt;10)</button>
@@ -1154,71 +1339,72 @@ window.renderizarFiltrosInventarioAdmin = function () {
     });
 };
 
-// Agregar nueva categoría
+// Agregar nueva sección
 window.agregarCategoriaAdmin = async function () {
     const inputNombre = document.getElementById('cat-nueva-nombre');
     if (!inputNombre || !inputNombre.value.trim()) {
-        if (window.showToast) window.showToast('Escribe un nombre para la nueva categoría 🏷️', 'warning');
-        else alert('Escribe un nombre para la nueva categoría.');
+        if (window.showToast) window.showToast('Escribe el nombre de la sección 🏷️', 'warning');
+        else alert('Escribe el nombre de la sección.');
         if (inputNombre) inputNombre.focus();
         return;
     }
 
     const nombreRaw = inputNombre.value.trim();
-    const slug = nombreRaw.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '-').replace(/[^a-z0-9\-]/g, '');
+    const slug = nombreRaw.toLowerCase()
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/\s+/g, '-')
+        .replace(/[^a-z0-9\-]/g, '');
 
-    // Agregar emoji inicial amigable si no tiene
-    let nombreFinal = nombreRaw;
-    if (!/[\u{1F300}-\u{1F9FF}]/u.test(nombreFinal)) {
-        nombreFinal = '🥤 ' + nombreFinal;
-    }
+    const payload = {
+        slug: slug || ('sec-' + Date.now()),
+        nombre: nombreRaw,
+        activo: true
+    };
 
     try {
         const res = await fetch('/api/admin/categorias', {
             method: 'POST',
             headers: getAuthHeaders(),
-            body: JSON.stringify({ slug: slug, nombre: nombreFinal, activo: true })
+            body: JSON.stringify(payload)
         });
         if (res.ok) {
             const data = await res.json();
-            const catGuardada = data.categoria || { slug, nombre: nombreFinal };
-            if (!AdminState.categorias.some(c => c.slug === catGuardada.slug)) {
-                AdminState.categorias.push(catGuardada);
-            } else {
-                const idx = AdminState.categorias.findIndex(c => c.slug === catGuardada.slug);
+            const catGuardada = data.categoria || payload;
+
+            const idx = AdminState.categorias.findIndex(c => c.slug === catGuardada.slug);
+            if (idx >= 0) {
                 AdminState.categorias[idx] = catGuardada;
+            } else {
+                AdminState.categorias.push(catGuardada);
             }
             localStorage.setItem('grani_admin_categorias', JSON.stringify(AdminState.categorias));
+
             inputNombre.value = '';
             renderizarCategoriasChipsAdmin();
             renderizarFiltrosInventarioAdmin();
             actualizarPreviewCliente();
             if (window.cargarCatalogoPublico) window.cargarCatalogoPublico();
-            if (window.showToast) window.showToast(`¡Categoría "${nombreFinal}" guardada y sincronizada! 🏷️`, 'success');
+            if (window.showToast) window.showToast(`¡Sección "${nombreRaw}" añadida! 🏷️`, 'success');
         } else {
             const err = await res.json().catch(() => ({}));
-            alert(err.error || 'Error al guardar categoría en el servidor.');
+            alert(err.error || 'Error al guardar la sección.');
         }
     } catch (e) {
-        // Fallback local
-        AdminState.categorias.push({ slug: slug, nombre: nombreFinal });
+        console.warn('Fallback local:', e);
+        AdminState.categorias.push(payload);
         localStorage.setItem('grani_admin_categorias', JSON.stringify(AdminState.categorias));
         inputNombre.value = '';
         renderizarCategoriasChipsAdmin();
         renderizarFiltrosInventarioAdmin();
-        if (window.showToast) window.showToast(`Categoría "${nombreFinal}" guardada 🏷️`, 'success');
+        if (window.showToast) window.showToast(`Sección "${nombreRaw}" guardada 🏷️`, 'success');
     }
 };
 
-// Eliminar categoría
+// Eliminar sección
 window.eliminarCategoriaAdmin = async function (slug) {
-    if (AdminState.categorias.length <= 1) {
-        if (window.showToast) window.showToast('Debes mantener al menos una categoría en el catálogo', 'warning');
-        else alert('Debes mantener al menos una categoría en el catálogo.');
-        return;
-    }
     const cat = AdminState.categorias.find(c => c.slug === slug);
-    if (!confirm(`¿Eliminar la categoría "${cat ? cat.nombre : slug}"?`)) return;
+    const nombre = cat ? cat.nombre : slug;
+    if (!confirm(`¿Eliminar la sección "${nombre}"?`)) return;
 
     try {
         await fetch(`/api/admin/categorias/${slug}`, {
@@ -1233,7 +1419,7 @@ window.eliminarCategoriaAdmin = async function (slug) {
     renderizarFiltrosInventarioAdmin();
     actualizarPreviewCliente();
     if (window.cargarCatalogoPublico) window.cargarCatalogoPublico();
-    if (window.showToast) window.showToast('Categoría eliminada 🗑️', 'info');
+    if (window.showToast) window.showToast(`Sección eliminada`, 'info');
 };
 
 // GESTIÓN DINÁMICA DE MEDIDAS DE VASO (OZ) Y PRECIOS
@@ -1386,7 +1572,19 @@ window.limpiarFormularioGranizado = function () {
     document.getElementById('granizado-form-color2-picker').value = '#FB8500';
     document.getElementById('granizado-form-activo').checked = true;
     document.getElementById('granizado-form-destacado').checked = true;
+    const chkPremio = document.getElementById('granizado-form-es-premio');
+    if (chkPremio) chkPremio.checked = false;
+    const ptsCanje = document.getElementById('granizado-form-puntos-canje');
+    if (ptsCanje) ptsCanje.value = 100;
+    const grpPts = document.getElementById('grp-granizado-puntos-canje');
+    if (grpPts) grpPts.style.display = 'none';
     setEncuadrePreset('reset');
+    AdminState.ajusteProdTemp = {
+        desktop: { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 },
+        mobile: { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 }
+    };
+    AdminState.dispositivoCalibracionProducto = 'desktop';
+    cambiarDispositivoPreviewProducto('desktop');
     renderizarFilasTamanos({ "12oz": 13000, "16oz": 16500, "24oz": 22000 });
     actualizarPreviewCliente();
     const workstation = document.getElementById('granizado-workstation-card');
@@ -1418,23 +1616,30 @@ window.editarGranizadoInline = function (id) {
     document.getElementById('granizado-form-img').value = g.imagenUrl || '';
     document.getElementById('granizado-form-insignia').value = g.insignia || '';
 
-    // Cargar ajustes de encuadre guardados
+    // Cargar ajustes de encuadre guardados con compatibilidad Desktop y Móvil independiente
     const aj = g.ajusteImagen || {};
-    const sFit = document.getElementById('slider-img-fit');
-    const sZoom = document.getElementById('slider-img-zoom');
-    const sPosX = document.getElementById('slider-img-posx');
-    const sPosY = document.getElementById('slider-img-posy');
-    if (sFit) sFit.value = aj.fit || 'cover';
-    if (sZoom) sZoom.value = (aj.zoom !== undefined && aj.zoom !== null) ? aj.zoom : '1.0';
-    if (sPosX) sPosX.value = (aj.posX !== undefined && aj.posX !== null) ? aj.posX : '50';
-    if (sPosY) sPosY.value = (aj.posY !== undefined && aj.posY !== null) ? aj.posY : '50';
+    const defaultFit = aj.fit || 'cover';
+    const defaultZoom = (aj.zoom !== undefined && aj.zoom !== null) ? aj.zoom : 1.0;
+    const defaultPosX = (aj.posX !== undefined && aj.posX !== null) ? aj.posX : 50;
+    const defaultPosY = (aj.posY !== undefined && aj.posY !== null) ? aj.posY : 50;
 
-    const lblZoom = document.getElementById('val-img-zoom');
-    if (lblZoom) lblZoom.textContent = (sZoom ? parseFloat(sZoom.value).toFixed(2) : '1.00') + 'x';
-    const lblPosX = document.getElementById('val-img-posx');
-    if (lblPosX) lblPosX.textContent = (sPosX ? sPosX.value : '50') + '%';
-    const lblPosY = document.getElementById('val-img-posy');
-    if (lblPosY) lblPosY.textContent = (sPosY ? sPosY.value : '50') + '%';
+    AdminState.ajusteProdTemp = {
+        desktop: aj.desktop ? {
+            fit: aj.desktop.fit || defaultFit,
+            zoom: (aj.desktop.zoom !== undefined && aj.desktop.zoom !== null) ? aj.desktop.zoom : defaultZoom,
+            posX: (aj.desktop.posX !== undefined && aj.desktop.posX !== null) ? aj.desktop.posX : defaultPosX,
+            posY: (aj.desktop.posY !== undefined && aj.desktop.posY !== null) ? aj.desktop.posY : defaultPosY
+        } : { fit: defaultFit, zoom: defaultZoom, posX: defaultPosX, posY: defaultPosY },
+        mobile: aj.mobile ? {
+            fit: aj.mobile.fit || defaultFit,
+            zoom: (aj.mobile.zoom !== undefined && aj.mobile.zoom !== null) ? aj.mobile.zoom : defaultZoom,
+            posX: (aj.mobile.posX !== undefined && aj.mobile.posX !== null) ? aj.mobile.posX : defaultPosX,
+            posY: (aj.mobile.posY !== undefined && aj.mobile.posY !== null) ? aj.mobile.posY : defaultPosY
+        } : { fit: defaultFit, zoom: defaultZoom, posX: defaultPosX, posY: defaultPosY }
+    };
+
+    AdminState.dispositivoCalibracionProducto = 'desktop';
+    cambiarDispositivoPreviewProducto('desktop');
 
     const c1 = (g.coloresGradiente && g.coloresGradiente[0]) || '#FFB703';
     const c2 = (g.coloresGradiente && g.coloresGradiente[1]) || '#FB8500';
@@ -1445,6 +1650,14 @@ window.editarGranizadoInline = function (id) {
 
     document.getElementById('granizado-form-activo').checked = g.activo !== false;
     document.getElementById('granizado-form-destacado').checked = g.destacado !== false;
+
+    // Configuración de Premios de Fidelidad
+    const chkPremio = document.getElementById('granizado-form-es-premio');
+    if (chkPremio) chkPremio.checked = g.esPremio === true;
+    const ptsCanje = document.getElementById('granizado-form-puntos-canje');
+    if (ptsCanje) ptsCanje.value = g.puntosCanje || 100;
+    const grpPts = document.getElementById('grp-granizado-puntos-canje');
+    if (grpPts) grpPts.style.display = g.esPremio ? 'flex' : 'none';
 
     document.getElementById('granizado-form-title-text').innerHTML = `<span id="granizado-form-icon">✏️</span> EDITANDO: ${g.nombre}`;
 
@@ -1463,7 +1676,7 @@ window.actualizarPreviewCliente = function () {
     const precioReg = parseFloat(document.getElementById('granizado-form-precio-regular')?.value);
     const insignia = document.getElementById('granizado-form-insignia')?.value;
     const catSelect = document.getElementById('granizado-form-tipo');
-    const catText = catSelect?.options[catSelect.selectedIndex]?.text || '🥭 Tropicales';
+    const catText = catSelect?.options[catSelect.selectedIndex]?.text || '';
     const c1 = document.getElementById('granizado-form-color1')?.value || '#FFB703';
     const c2 = document.getElementById('granizado-form-color2')?.value || '#FB8500';
 
@@ -1524,10 +1737,24 @@ window.actualizarPreviewCliente = function () {
     }
 
     // Sliders de encuadre y valores
+    const modoActivo = AdminState.dispositivoCalibracionProducto || 'desktop';
     const fitMode = document.getElementById('slider-img-fit')?.value || 'cover';
     const zoom = parseFloat(document.getElementById('slider-img-zoom')?.value || '1.0');
-    const posX = document.getElementById('slider-img-posx')?.value || '50';
-    const posY = document.getElementById('slider-img-posy')?.value || '50';
+    const posX = parseInt(document.getElementById('slider-img-posx')?.value || '50', 10);
+    const posY = parseInt(document.getElementById('slider-img-posy')?.value || '50', 10);
+
+    if (!AdminState.ajusteProdTemp) {
+        AdminState.ajusteProdTemp = {
+            desktop: { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 },
+            mobile: { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 }
+        };
+    }
+    AdminState.ajusteProdTemp[modoActivo] = {
+        fit: fitMode,
+        zoom: zoom,
+        posX: posX,
+        posY: posY
+    };
 
     const lblZoom = document.getElementById('val-img-zoom');
     if (lblZoom) lblZoom.textContent = zoom.toFixed(2) + 'x';
@@ -1610,6 +1837,9 @@ function renderizarTablaGranizados() {
             ? `<img src="${g.imagenUrl}" style="width:48px; height:48px; border-radius:12px; object-fit:cover; border:1px solid rgba(255,255,255,0.1);">`
             : `<div style="width:48px; height:48px; border-radius:12px; background:linear-gradient(135deg, ${g.coloresGradiente ? g.coloresGradiente[0] : '#FFB703'}, ${g.coloresGradiente ? g.coloresGradiente[1] : '#10B981'}); display:grid; place-items:center; font-size:1.3rem;">🥤</div>`;
 
+        const catObj = (AdminState.categorias || []).find(c => (c.slug || '').toLowerCase() === (g.categoriaSlug || '').toLowerCase());
+        const catNombre = catObj ? catObj.nombre : (g.categoriaSlug ? (g.categoriaSlug.charAt(0).toUpperCase() + g.categoriaSlug.slice(1).replace(/-/g, ' ')) : 'General');
+
         return `
             <tr>
                 <td>${imgTag}</td>
@@ -1621,8 +1851,8 @@ function renderizarTablaGranizados() {
                     ${g.insignia ? `<span style="background:rgba(255,255,255,0.08); font-size:0.68rem; padding:1px 6px; border-radius:6px; margin-left:4px;">${g.insignia}</span>` : ''}
                 </td>
                 <td>
-                    <div style="color:#fff;">${g.licorBase || 'Cosecha Selección'}</div>
-                    <small style="color:var(--mut);">${g.graduacionAlcohol || 'Dulzor 100% Natural'}</small>
+                    <div style="color:#fff; font-weight:700; font-size:0.9rem;">${catNombre}</div>
+                    <small style="color:var(--cy); font-weight:600; font-size:0.75rem;">🍃 100% Natural</small>
                 </td>
                 <td style="font-size:0.82rem; color:#d2e4ff;">${preciosStr}</td>
                 <td>
@@ -1634,7 +1864,7 @@ function renderizarTablaGranizados() {
                     </div>
                 </td>
                 <td>
-                    <button onclick="toggleActivoGranizado('${g.id}')" style="background:${g.activo ? 'rgba(0,245,160,0.12)' : 'rgba(255,0,127,0.12)'}; border:1px solid ${g.activo ? 'var(--li)' : 'var(--mg)'}; color:#fff; padding:5px 12px; border-radius:99px; font-size:0.75rem; font-weight:800; cursor:pointer;">
+                    <button onclick="toggleActivoGranizado('${g.id}')" style="background:${g.activo ? 'rgba(0,245,160,0.12)' : 'rgba(255,0,127,0.12)'}; border:1px solid ${g.activo ? 'var(--li)' : 'var(--mg)'}; color:#fff; padding:5px 12px; border-radius:99px; font-size:0.75rem; font-weight:800; cursor:pointer; transition:all 0.15s ease;">
                         ${g.activo ? '✅ A la Venta' : '❌ Pausado'}
                     </button>
                 </td>
@@ -1653,8 +1883,8 @@ function renderizarTablaGranizados() {
     }).join('');
 }
 
-// Ajuste rápido de stock con 1 clic desde la tabla
-window.ajustarStockInline = async function (id, delta) {
+// Ajuste rápido de stock con 1 clic desde la tabla (Instantáneo con Toast)
+window.ajustarStockInline = function (id, delta) {
     const g = AdminState.granizados.find(item => item.id === id);
     if (!g) return;
 
@@ -1662,37 +1892,71 @@ window.ajustarStockInline = async function (id, delta) {
     const nuevoStock = Math.max(0, actual + delta);
     g.stockDisponible = nuevoStock;
 
+    // Actualización visual inmediata 0ms
     renderizarTablaGranizados();
-
-    try {
-        const payload = Object.assign({}, g, { stockDisponible: nuevoStock });
-        const res = await fetch(`/api/admin/granizados/${id}`, {
-            method: 'PUT',
-            headers: getAuthHeaders(),
-            body: JSON.stringify(payload)
-        });
-        if (res.ok) {
-            if (window.showToast) window.showToast(`Stock de ${g.nombre}: ${nuevoStock} unidades`, 'info');
-            cargarDashboard();
-        }
-    } catch (err) {
-        console.error('Error al actualizar stock:', err);
+    if (window.showToast) {
+        window.showToast(`Stock de "${g.nombre}": ${nuevoStock} unidades`, 'info');
     }
+
+    const payload = Object.assign({}, g, { stockDisponible: nuevoStock });
+    fetch(`/api/admin/granizados/${id}`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(payload)
+    }).then(res => {
+        if (res.ok) cargarDashboard();
+    }).catch(err => {
+        console.error('Error al actualizar stock:', err);
+    });
 };
 
-window.toggleActivoGranizado = async function (id) {
-    try {
-        const res = await fetch(`/api/admin/granizados/${id}/toggle-activo`, {
-            method: 'PATCH',
-            headers: getAuthHeaders()
-        });
-        if (res.ok) {
-            await cargarGranizadosAdmin();
-            if (window.cargarCatalogoPublico) window.cargarCatalogoPublico();
-        }
-    } catch (e) {
-        alert('Error al pausar o activar granizado');
+// Alternar A la Venta / Pausado al instante con mensaje flotante (0ms lag)
+window.toggleActivoGranizado = function (id) {
+    const g = (AdminState.granizados || []).find(item => item.id === id);
+    if (!g) return;
+
+    const estadoPrevio = g.activo;
+    const nuevoEstado = !estadoPrevio;
+    g.activo = nuevoEstado;
+
+    // Re-renderizado instantáneo en admin
+    renderizarTablaGranizados();
+
+    // Sincronizar la vista pública en el acto (0ms - Sin esperar llamadas de red ni mostrar vasos predeterminados)
+    if (typeof window.sincronizarProductosDesdeAdmin === 'function') {
+        window.sincronizarProductosDesdeAdmin(AdminState.granizados, AdminState.categorias);
+    } else if (typeof window.actualizarEstadoProductoPublico === 'function') {
+        window.actualizarEstadoProductoPublico(id, nuevoEstado, g);
     }
+
+    // Mensaje flotante con la acción realizada
+    if (window.showToast) {
+        if (nuevoEstado) {
+            window.showToast(`¡"${g.nombre}" puesto a la venta con éxito! ✅`, 'success');
+        } else {
+            window.showToast(`¡"${g.nombre}" pausado de la vitrina! ⏸️`, 'warning');
+        }
+    }
+
+    // Sincronización asíncrona transparente en segundo plano con la base de datos
+    fetch(`/api/admin/granizados/${id}/toggle-activo`, {
+        method: 'PATCH',
+        headers: getAuthHeaders()
+    }).then(res => {
+        if (!res.ok) throw new Error('Error al sincronizar estado');
+    }).catch(err => {
+        console.error('Error al alternar estado activo:', err);
+        g.activo = estadoPrevio;
+        renderizarTablaGranizados();
+        if (typeof window.sincronizarProductosDesdeAdmin === 'function') {
+            window.sincronizarProductosDesdeAdmin(AdminState.granizados, AdminState.categorias);
+        } else if (typeof window.actualizarEstadoProductoPublico === 'function') {
+            window.actualizarEstadoProductoPublico(id, estadoPrevio, g);
+        }
+        if (window.showToast) {
+            window.showToast(`No se pudo cambiar el estado de "${g.nombre}". Revisa tu conexión.`, 'danger');
+        }
+    });
 };
 
 async function guardarGranizadoAdmin(e) {
@@ -1738,11 +2002,30 @@ async function guardarGranizadoAdmin(e) {
         const color2 = document.getElementById('granizado-form-color2')?.value || '#FB8500';
         const activo = document.getElementById('granizado-form-activo') ? document.getElementById('granizado-form-activo').checked : true;
         const destacado = document.getElementById('granizado-form-destacado') ? document.getElementById('granizado-form-destacado').checked : true;
+        const esPremio = document.getElementById('granizado-form-es-premio') ? document.getElementById('granizado-form-es-premio').checked : false;
+        const puntosCanje = parseInt(document.getElementById('granizado-form-puntos-canje')?.value, 10) || 100;
 
+        const devActivo = AdminState.dispositivoCalibracionProducto || 'desktop';
         const fitMode = document.getElementById('slider-img-fit')?.value || 'cover';
         const zoom = parseFloat(document.getElementById('slider-img-zoom')?.value || '1.0');
-        const posX = parseFloat(document.getElementById('slider-img-posx')?.value || '50');
-        const posY = parseFloat(document.getElementById('slider-img-posy')?.value || '50');
+        const posX = parseInt(document.getElementById('slider-img-posx')?.value || '50', 10);
+        const posY = parseInt(document.getElementById('slider-img-posy')?.value || '50', 10);
+
+        if (!AdminState.ajusteProdTemp) {
+            AdminState.ajusteProdTemp = {
+                desktop: { fit: fitMode, zoom: zoom, posX: posX, posY: posY },
+                mobile: { fit: fitMode, zoom: zoom, posX: posX, posY: posY }
+            };
+        }
+        AdminState.ajusteProdTemp[devActivo] = {
+            fit: fitMode,
+            zoom: zoom,
+            posX: posX,
+            posY: posY
+        };
+
+        const ajusteDesktop = AdminState.ajusteProdTemp.desktop || { fit: fitMode, zoom: zoom, posX: posX, posY: posY };
+        const ajusteMobile = AdminState.ajusteProdTemp.mobile || { fit: fitMode, zoom: zoom, posX: posX, posY: posY };
 
         const payload = {
             nombre: nombre,
@@ -1753,17 +2036,21 @@ async function guardarGranizadoAdmin(e) {
             preciosPorTamano: preciosPorTamano,
             stockDisponible: stock,
             imagenUrl: img,
-            licorBase: 'Fruta 100% Natural',
-            graduacionAlcohol: '0.0% Alcohol',
+            licorBase: '',
+            graduacionAlcohol: '',
             insignia: insignia,
             coloresGradiente: [color1, color2],
             activo: activo,
             destacado: destacado,
+            esPremio: esPremio,
+            puntosCanje: puntosCanje,
             ajusteImagen: {
-                fit: fitMode,
-                zoom: zoom,
-                posX: posX,
-                posY: posY
+                desktop: ajusteDesktop,
+                mobile: ajusteMobile,
+                fit: ajusteDesktop.fit || fitMode,
+                zoom: ajusteDesktop.zoom || zoom,
+                posX: ajusteDesktop.posX || posX,
+                posY: ajusteDesktop.posY || posY
             }
         };
 
@@ -1787,7 +2074,11 @@ async function guardarGranizadoAdmin(e) {
             else alert(`¡Granizado "${payload.nombre}" guardado con éxito!`);
             await cargarGranizadosAdmin();
             await cargarDashboard();
-            if (window.cargarCatalogoPublico) window.cargarCatalogoPublico();
+            if (typeof window.sincronizarProductosDesdeAdmin === 'function') {
+                window.sincronizarProductosDesdeAdmin(AdminState.granizados, AdminState.categorias);
+            } else if (window.cargarCatalogoPublico) {
+                window.cargarCatalogoPublico(true);
+            }
         } else if (res.status === 401 || res.status === 403) {
             if (window.showToast) window.showToast('🔒 Sesión expirada o no autorizada. Inicia sesión nuevamente.', 'error');
             else alert('Sesión de administrador no autorizada. Por favor vuelve a iniciar sesión.');
@@ -1825,9 +2116,12 @@ window.eliminarGranizadoAdmin = async function (id) {
         });
         if (res.ok) {
             if (window.showToast) window.showToast('Granizado eliminado del catálogo', 'info');
+            if (typeof window.actualizarEstadoProductoPublico === 'function') {
+                window.actualizarEstadoProductoPublico(id, false);
+            }
             await cargarGranizadosAdmin();
             await cargarDashboard();
-            if (window.cargarCatalogoPublico) window.cargarCatalogoPublico();
+            if (window.cargarCatalogoPublico) window.cargarCatalogoPublico(true);
         }
     } catch (e) {
         alert('Error al eliminar producto');
@@ -2136,28 +2430,29 @@ async function cargarConfiguracionAdmin() {
         const elHist = document.getElementById('cfg-historia');
         if (elHist) elHist.value = cfg.historiaNosotros || 'En Granifresh transformamos la mejor fruta 100% natural en una experiencia glacial inolvidable. Cero concentrados artificiales, puro sabor y frescura en cada vaso.';
 
-        // Colores del Trío de Granizados
-        const col1 = cfg.colorGranizado1 || '#E11D48';
-        const col2 = cfg.colorGranizado2 || '#FF007F';
-        const col1Izq = cfg.colorGranizado1Izq || '#10B981';
-        const col2Izq = cfg.colorGranizado2Izq || '#00E5FF';
-        const col1Der = cfg.colorGranizado1Der || '#FFB703';
-        const col2Der = cfg.colorGranizado2Der || '#FB8500';
+        // Portada Hero Administrable: Carrusel de Fotos y Ajustes de Encuadre Independientes
+        AdminState.imagenesHero = Array.isArray(cfg.imagenesHero) && cfg.imagenesHero.length > 0
+            ? cfg.imagenesHero
+            : (cfg.imagenHeroPrincipal ? [cfg.imagenHeroPrincipal] : []);
+        AdminState.fotoHeroActivaIdx = 0;
 
-        if (document.getElementById('cfg-color1')) document.getElementById('cfg-color1').value = col1;
-        if (document.getElementById('cfg-color1-picker')) document.getElementById('cfg-color1-picker').value = col1;
-        if (document.getElementById('cfg-color2')) document.getElementById('cfg-color2').value = col2;
-        if (document.getElementById('cfg-color2-picker')) document.getElementById('cfg-color2-picker').value = col2;
+        AdminState.heroAjusteDesktop = {
+            fit: cfg.heroAjusteFit || 'cover',
+            zoom: (cfg.heroAjusteZoom !== undefined && cfg.heroAjusteZoom !== null) ? cfg.heroAjusteZoom : 1.0,
+            posX: (cfg.heroAjustePosX !== undefined && cfg.heroAjustePosX !== null) ? cfg.heroAjustePosX : 50,
+            posY: (cfg.heroAjustePosY !== undefined && cfg.heroAjustePosY !== null) ? cfg.heroAjustePosY : 50
+        };
 
-        if (document.getElementById('cfg-color1-izq')) document.getElementById('cfg-color1-izq').value = col1Izq;
-        if (document.getElementById('cfg-color1-izq-picker')) document.getElementById('cfg-color1-izq-picker').value = col1Izq;
-        if (document.getElementById('cfg-color2-izq')) document.getElementById('cfg-color2-izq').value = col2Izq;
-        if (document.getElementById('cfg-color2-izq-picker')) document.getElementById('cfg-color2-izq-picker').value = col2Izq;
+        AdminState.heroAjusteMobile = {
+            fit: cfg.heroAjusteFitMobile || AdminState.heroAjusteDesktop.fit,
+            zoom: (cfg.heroAjusteZoomMobile !== undefined && cfg.heroAjusteZoomMobile !== null) ? cfg.heroAjusteZoomMobile : AdminState.heroAjusteDesktop.zoom,
+            posX: (cfg.heroAjustePosXMobile !== undefined && cfg.heroAjustePosXMobile !== null) ? cfg.heroAjustePosXMobile : AdminState.heroAjusteDesktop.posX,
+            posY: (cfg.heroAjustePosYMobile !== undefined && cfg.heroAjustePosYMobile !== null) ? cfg.heroAjustePosYMobile : AdminState.heroAjusteDesktop.posY
+        };
 
-        if (document.getElementById('cfg-color1-der')) document.getElementById('cfg-color1-der').value = col1Der;
-        if (document.getElementById('cfg-color1-der-picker')) document.getElementById('cfg-color1-der-picker').value = col1Der;
-        if (document.getElementById('cfg-color2-der')) document.getElementById('cfg-color2-der').value = col2Der;
-        if (document.getElementById('cfg-color2-der-picker')) document.getElementById('cfg-color2-der-picker').value = col2Der;
+        AdminState.dispositivoCalibracionHero = 'desktop';
+        cambiarDispositivoPreviewHero('desktop');
+        renderizarImagenesHeroAdmin();
 
         inicializarMapaAdminConfig(cfg.latitud, cfg.longitud);
 
@@ -2166,38 +2461,385 @@ async function cargarConfiguracionAdmin() {
     }
 }
 
-window.sincronizarColorAdmin = function(targetId, value) {
-    const el = document.getElementById(targetId);
-    if (el) el.value = value;
-    if (window.aplicarColoresGranizadoHero) {
-        window.aplicarColoresGranizadoHero(
-            document.getElementById('cfg-color1')?.value,
-            document.getElementById('cfg-color2')?.value,
-            document.getElementById('cfg-color1-izq')?.value,
-            document.getElementById('cfg-color2-izq')?.value,
-            document.getElementById('cfg-color1-der')?.value,
-            document.getElementById('cfg-color2-der')?.value
-        );
+// Conmutadores de dispositivo Desktop vs Móvil con Calibración Independiente
+window.cambiarDispositivoPreviewProducto = function(modo) {
+    if (!modo) modo = 'desktop';
+
+    // 1. Guardar ajustes actuales en el perfil del dispositivo que estaba activo
+    const prevModo = AdminState.dispositivoCalibracionProducto || 'desktop';
+    const sFit = document.getElementById('slider-img-fit');
+    const sZoom = document.getElementById('slider-img-zoom');
+    const sPosX = document.getElementById('slider-img-posx');
+    const sPosY = document.getElementById('slider-img-posy');
+
+    if (!AdminState.ajusteProdTemp) {
+        AdminState.ajusteProdTemp = {
+            desktop: { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 },
+            mobile: { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 }
+        };
+    }
+
+    if (sFit && sZoom && sPosX && sPosY) {
+        AdminState.ajusteProdTemp[prevModo] = {
+            fit: sFit.value || 'cover',
+            zoom: parseFloat(sZoom.value || '1.0'),
+            posX: parseInt(sPosX.value || '50', 10),
+            posY: parseInt(sPosY.value || '50', 10)
+        };
+    }
+
+    // 2. Establecer el nuevo dispositivo activo
+    AdminState.dispositivoCalibracionProducto = modo;
+
+    // 3. Cargar valores del nuevo dispositivo a los controles
+    const nuevoAj = AdminState.ajusteProdTemp[modo] || { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 };
+    if (sFit) sFit.value = nuevoAj.fit || 'cover';
+    if (sZoom) sZoom.value = nuevoAj.zoom !== undefined ? nuevoAj.zoom : 1.0;
+    if (sPosX) sPosX.value = nuevoAj.posX !== undefined ? nuevoAj.posX : 50;
+    if (sPosY) sPosY.value = nuevoAj.posY !== undefined ? nuevoAj.posY : 50;
+
+    // 4. Actualizar labels numéricos
+    const lblZoom = document.getElementById('val-img-zoom');
+    if (lblZoom) lblZoom.textContent = parseFloat(sZoom?.value || 1.0).toFixed(2) + 'x';
+    const lblPosX = document.getElementById('val-img-posx');
+    if (lblPosX) lblPosX.textContent = (sPosX?.value || 50) + '%';
+    const lblPosY = document.getElementById('val-img-posy');
+    if (lblPosY) lblPosY.textContent = (sPosY?.value || 50) + '%';
+
+    // 5. Botones y badges visuales
+    const btnDesk = document.getElementById('btn-device-prod-desktop');
+    const btnMob = document.getElementById('btn-device-prod-mobile');
+    const badgeCal = document.getElementById('badge-dispositivo-calibrando');
+    const wrap = document.querySelector('.client-preview-box .preview-card-wrap');
+
+    if (modo === 'mobile') {
+        if (btnMob) { btnMob.style.background = '#10B981'; btnMob.style.color = '#fff'; }
+        if (btnDesk) { btnDesk.style.background = 'transparent'; btnDesk.style.color = '#A7F3D0'; }
+        if (badgeCal) {
+            badgeCal.innerHTML = '📱 Calibrando Móvil';
+            badgeCal.style.color = '#38BDF8';
+            badgeCal.style.borderColor = 'rgba(56,189,248,0.4)';
+            badgeCal.style.background = 'rgba(56,189,248,0.15)';
+        }
+        if (wrap) wrap.style.maxWidth = '250px';
+    } else {
+        if (btnDesk) { btnDesk.style.background = '#10B981'; btnDesk.style.color = '#fff'; }
+        if (btnMob) { btnMob.style.background = 'transparent'; btnMob.style.color = '#A7F3D0'; }
+        if (badgeCal) {
+            badgeCal.innerHTML = '🖥️ Calibrando Desktop';
+            badgeCal.style.color = '#34D399';
+            badgeCal.style.borderColor = 'rgba(16,185,129,0.4)';
+            badgeCal.style.background = 'rgba(16,185,129,0.18)';
+        }
+        if (wrap) wrap.style.maxWidth = '310px';
+    }
+
+    if (typeof window.actualizarPreviewCliente === 'function') {
+        window.actualizarPreviewCliente();
     }
 };
 
-window.sincronizarColorAdminPicker = function(pickerId, value) {
-    const el = document.getElementById(pickerId);
-    if (el && /^#[0-9A-Fa-f]{6}$/.test(value)) el.value = value;
-    if (window.aplicarColoresGranizadoHero) {
-        window.aplicarColoresGranizadoHero(
-            document.getElementById('cfg-color1')?.value,
-            document.getElementById('cfg-color2')?.value,
-            document.getElementById('cfg-color1-izq')?.value,
-            document.getElementById('cfg-color2-izq')?.value,
-            document.getElementById('cfg-color1-der')?.value,
-            document.getElementById('cfg-color2-der')?.value
-        );
+window.copiarEncuadreProducto = function(direccion) {
+    if (!AdminState.ajusteProdTemp) return;
+    const sFit = document.getElementById('slider-img-fit');
+    const sZoom = document.getElementById('slider-img-zoom');
+    const sPosX = document.getElementById('slider-img-posx');
+    const sPosY = document.getElementById('slider-img-posy');
+
+    if (direccion === 'desktop-to-mobile') {
+        if (AdminState.dispositivoCalibracionProducto === 'desktop' && sFit) {
+            AdminState.ajusteProdTemp.desktop = {
+                fit: sFit.value || 'cover',
+                zoom: parseFloat(sZoom?.value || '1.0'),
+                posX: parseInt(sPosX?.value || '50', 10),
+                posY: parseInt(sPosY?.value || '50', 10)
+            };
+        }
+        AdminState.ajusteProdTemp.mobile = { ...AdminState.ajusteProdTemp.desktop };
+        if (window.showToast) window.showToast('Encuadre Desktop copiado a Móvil ✅', 'success');
+        if (AdminState.dispositivoCalibracionProducto === 'mobile') {
+            window.cambiarDispositivoPreviewProducto('mobile');
+        }
+    } else if (direccion === 'mobile-to-desktop') {
+        if (AdminState.dispositivoCalibracionProducto === 'mobile' && sFit) {
+            AdminState.ajusteProdTemp.mobile = {
+                fit: sFit.value || 'cover',
+                zoom: parseFloat(sZoom?.value || '1.0'),
+                posX: parseInt(sPosX?.value || '50', 10),
+                posY: parseInt(sPosY?.value || '50', 10)
+            };
+        }
+        AdminState.ajusteProdTemp.desktop = { ...AdminState.ajusteProdTemp.mobile };
+        if (window.showToast) window.showToast('Encuadre Móvil copiado a Desktop ✅', 'success');
+        if (AdminState.dispositivoCalibracionProducto === 'desktop') {
+            window.cambiarDispositivoPreviewProducto('desktop');
+        }
     }
+};
+
+window.cambiarDispositivoPreviewHero = function(modo) {
+    if (!modo) modo = 'desktop';
+    const prevModo = AdminState.dispositivoCalibracionHero || 'desktop';
+
+    const sFit = document.getElementById('slider-hero-fit');
+    const sZoom = document.getElementById('slider-hero-zoom');
+    const sPosX = document.getElementById('slider-hero-posx');
+    const sPosY = document.getElementById('slider-hero-posy');
+
+    if (!AdminState.heroAjusteDesktop) AdminState.heroAjusteDesktop = { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 };
+    if (!AdminState.heroAjusteMobile) AdminState.heroAjusteMobile = { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 };
+
+    if (sFit && sZoom && sPosX && sPosY) {
+        if (prevModo === 'mobile') {
+            AdminState.heroAjusteMobile = {
+                fit: sFit.value || 'cover',
+                zoom: parseFloat(sZoom.value || '1.0'),
+                posX: parseInt(sPosX.value || '50', 10),
+                posY: parseInt(sPosY.value || '50', 10)
+            };
+        } else {
+            AdminState.heroAjusteDesktop = {
+                fit: sFit.value || 'cover',
+                zoom: parseFloat(sZoom.value || '1.0'),
+                posX: parseInt(sPosX.value || '50', 10),
+                posY: parseInt(sPosY.value || '50', 10)
+            };
+        }
+    }
+
+    AdminState.dispositivoCalibracionHero = modo;
+
+    const targetAj = modo === 'mobile' ? AdminState.heroAjusteMobile : AdminState.heroAjusteDesktop;
+    if (sFit) sFit.value = targetAj.fit || 'cover';
+    if (sZoom) sZoom.value = targetAj.zoom !== undefined ? targetAj.zoom : 1.0;
+    if (sPosX) sPosX.value = targetAj.posX !== undefined ? targetAj.posX : 50;
+    if (sPosY) sPosY.value = targetAj.posY !== undefined ? targetAj.posY : 50;
+
+    const btnDesk = document.getElementById('btn-device-hero-desktop');
+    const btnMob = document.getElementById('btn-device-hero-mobile');
+    const badgeHero = document.getElementById('badge-hero-dispositivo-calibrando');
+    const wrap = document.getElementById('hero-preview-container-wrap');
+
+    if (modo === 'mobile') {
+        if (btnMob) { btnMob.style.background = '#10B981'; btnMob.style.color = '#fff'; }
+        if (btnDesk) { btnDesk.style.background = 'transparent'; btnDesk.style.color = '#A7F3D0'; }
+        if (badgeHero) {
+            badgeHero.innerHTML = '📱 Calibrando Hero Móvil';
+            badgeHero.style.color = '#38BDF8';
+            badgeHero.style.borderColor = 'rgba(56,189,248,0.4)';
+            badgeHero.style.background = 'rgba(56,189,248,0.15)';
+        }
+        if (wrap) wrap.style.maxWidth = '270px';
+    } else {
+        if (btnDesk) { btnDesk.style.background = '#10B981'; btnDesk.style.color = '#fff'; }
+        if (btnMob) { btnMob.style.background = 'transparent'; btnMob.style.color = '#A7F3D0'; }
+        if (badgeHero) {
+            badgeHero.innerHTML = '🖥️ Calibrando Hero Desktop';
+            badgeHero.style.color = '#34D399';
+            badgeHero.style.borderColor = 'rgba(16,185,129,0.4)';
+            badgeHero.style.background = 'rgba(16,185,129,0.18)';
+        }
+        if (wrap) wrap.style.maxWidth = '340px';
+    }
+
+    actualizarPreviewHeroAdmin();
+};
+
+window.copiarEncuadreHero = function(direccion) {
+    if (direccion === 'desktop-to-mobile') {
+        if (AdminState.dispositivoCalibracionHero === 'desktop') {
+            const sFit = document.getElementById('slider-hero-fit');
+            const sZoom = document.getElementById('slider-hero-zoom');
+            const sPosX = document.getElementById('slider-hero-posx');
+            const sPosY = document.getElementById('slider-hero-posy');
+            AdminState.heroAjusteDesktop = {
+                fit: sFit?.value || 'cover',
+                zoom: parseFloat(sZoom?.value || '1.0'),
+                posX: parseInt(sPosX?.value || '50', 10),
+                posY: parseInt(sPosY?.value || '50', 10)
+            };
+        }
+        AdminState.heroAjusteMobile = { ...AdminState.heroAjusteDesktop };
+        if (window.showToast) window.showToast('Encuadre Hero Desktop copiado a Móvil ✅', 'success');
+        if (AdminState.dispositivoCalibracionHero === 'mobile') {
+            cambiarDispositivoPreviewHero('mobile');
+        }
+    } else if (direccion === 'mobile-to-desktop') {
+        if (AdminState.dispositivoCalibracionHero === 'mobile') {
+            const sFit = document.getElementById('slider-hero-fit');
+            const sZoom = document.getElementById('slider-hero-zoom');
+            const sPosX = document.getElementById('slider-hero-posx');
+            const sPosY = document.getElementById('slider-hero-posy');
+            AdminState.heroAjusteMobile = {
+                fit: sFit?.value || 'cover',
+                zoom: parseFloat(sZoom?.value || '1.0'),
+                posX: parseInt(sPosX?.value || '50', 10),
+                posY: parseInt(sPosY?.value || '50', 10)
+            };
+        }
+        AdminState.heroAjusteDesktop = { ...AdminState.heroAjusteMobile };
+        if (window.showToast) window.showToast('Encuadre Hero Móvil copiado a Desktop ✅', 'success');
+        if (AdminState.dispositivoCalibracionHero === 'desktop') {
+            cambiarDispositivoPreviewHero('desktop');
+        }
+    }
+};
+
+// Calibración y actualización en tiempo real de la Vista Previa Hero en el Admin
+window.actualizarPreviewHeroAdmin = function() {
+    const dev = AdminState.dispositivoCalibracionHero || 'desktop';
+    const fit = document.getElementById('slider-hero-fit')?.value || 'cover';
+    const zoom = parseFloat(document.getElementById('slider-hero-zoom')?.value || '1.0');
+    const posX = parseInt(document.getElementById('slider-hero-posx')?.value || '50', 10);
+    const posY = parseInt(document.getElementById('slider-hero-posy')?.value || '50', 10);
+
+    if (!AdminState.heroAjusteDesktop) AdminState.heroAjusteDesktop = { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 };
+    if (!AdminState.heroAjusteMobile) AdminState.heroAjusteMobile = { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 };
+
+    if (dev === 'mobile') {
+        AdminState.heroAjusteMobile = { fit: fit, zoom: zoom, posX: posX, posY: posY };
+    } else {
+        AdminState.heroAjusteDesktop = { fit: fit, zoom: zoom, posX: posX, posY: posY };
+    }
+
+    const lblZoom = document.getElementById('val-hero-zoom');
+    if (lblZoom) lblZoom.textContent = zoom.toFixed(2) + 'x';
+    const lblPosX = document.getElementById('val-hero-posx');
+    if (lblPosX) lblPosX.textContent = posX + '%';
+    const lblPosY = document.getElementById('val-hero-posy');
+    if (lblPosY) lblPosY.textContent = posY + '%';
+
+    const prevImg = document.getElementById('hero-admin-preview-img');
+    if (!prevImg) return;
+
+    const list = AdminState.imagenesHero || [];
+    const activeIdx = AdminState.fotoHeroActivaIdx || 0;
+    const currentSrc = list[activeIdx] || list[0] || '/img/granifresh-logo.jpg';
+
+    prevImg.src = currentSrc;
+    prevImg.style.objectFit = fit;
+    prevImg.style.objectPosition = `${posX}% ${posY}%`;
+    prevImg.style.transform = `scale(${zoom}) translateZ(0)`;
+};
+
+window.setEncuadreHeroPreset = function(preset) {
+    const sFit = document.getElementById('slider-hero-fit');
+    const sZoom = document.getElementById('slider-hero-zoom');
+    const sPosX = document.getElementById('slider-hero-posx');
+    const sPosY = document.getElementById('slider-hero-posy');
+
+    if (preset === 'contain') {
+        if (sFit) sFit.value = 'contain';
+        if (sZoom) sZoom.value = '1.0';
+        if (sPosX) sPosX.value = '50';
+        if (sPosY) sPosY.value = '50';
+    } else if (preset === 'cover') {
+        if (sFit) sFit.value = 'cover';
+        if (sZoom) sZoom.value = '1.05';
+        if (sPosX) sPosX.value = '50';
+        if (sPosY) sPosY.value = '50';
+    } else {
+        if (sFit) sFit.value = 'cover';
+        if (sZoom) sZoom.value = '1.0';
+        if (sPosX) sPosX.value = '50';
+        if (sPosY) sPosY.value = '50';
+    }
+    actualizarPreviewHeroAdmin();
+};
+
+window.seleccionarFotoHeroActiva = function(idx) {
+    AdminState.fotoHeroActivaIdx = idx;
+    renderizarImagenesHeroAdmin();
+    actualizarPreviewHeroAdmin();
+};
+
+// Renderizado de las miniaturas de imágenes en el panel admin
+function renderizarImagenesHeroAdmin() {
+    const grid = document.getElementById('cfg-hero-images-grid');
+    const countEl = document.getElementById('cfg-hero-count');
+    if (!grid) return;
+
+    const list = AdminState.imagenesHero || [];
+    const activeIdx = AdminState.fotoHeroActivaIdx || 0;
+    if (countEl) countEl.textContent = String(list.length);
+
+    if (list.length === 0) {
+        grid.innerHTML = '<div style="grid-column:1/-1; padding:18px; text-align:center; color:var(--mut); font-size:0.84rem; background:rgba(0,0,0,0.25); border-radius:10px;">No hay imágenes agregadas aún. Se mostrará el logo oficial de Granifresh.</div>';
+        return;
+    }
+
+    grid.innerHTML = list.map((src, idx) => `
+        <div onclick="seleccionarFotoHeroActiva(${idx})" style="position:relative; width:100%; aspect-ratio:1/1; border-radius:10px; overflow:hidden; border:2px solid ${idx === activeIdx ? '#10B981' : 'rgba(255,255,255,0.2)'}; background:#000; cursor:pointer; box-shadow:${idx === activeIdx ? '0 0 10px rgba(16,185,129,0.5)' : 'none'};">
+            <img src="${src}" alt="Foto Hero ${idx + 1}" style="width:100%; height:100%; object-fit:cover; display:block;" />
+            <div style="position:absolute; top:4px; left:4px; background:${idx === activeIdx ? '#10B981' : 'rgba(0,0,0,0.7)'}; color:#fff; font-size:10px; font-weight:800; padding:2px 6px; border-radius:4px;">#${idx + 1}</div>
+            <button type="button" onclick="event.stopPropagation(); eliminarImagenHeroAdmin(${idx})" style="position:absolute; top:4px; right:4px; background:rgba(239,68,68,0.9); border:none; color:#fff; width:22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:11px;" title="Eliminar foto">✕</button>
+        </div>
+    `).join('');
+}
+
+// Subida de imagen para Hero Carrusel (Cloudinary CDN)
+window.agregarImagenHeroAdmin = async function() {
+    const fileInput = document.getElementById('cfg-hero-add-file');
+    
+    if (fileInput && fileInput.files && fileInput.files[0]) {
+        const file = fileInput.files[0];
+        if (window.showToast) window.showToast('☁️ Subiendo foto hero a Cloudinary...', 'info');
+        try {
+            const url = await window.subirArchivoACloudinary(file, 'hero');
+            if (!AdminState.imagenesHero) AdminState.imagenesHero = [];
+            AdminState.imagenesHero.push(url);
+            AdminState.fotoHeroActivaIdx = AdminState.imagenesHero.length - 1;
+            fileInput.value = '';
+            renderizarImagenesHeroAdmin();
+            actualizarPreviewHeroAdmin();
+            if (window.showToast) window.showToast('✅ ¡Foto hero subida a Cloudinary con éxito! Recuerda guardar los cambios.', 'success');
+        } catch (err) {
+            console.warn('Fallo subida Cloudinary, usando vista local:', err);
+            if (window.showToast) window.showToast(err.message, 'warning');
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                if (!AdminState.imagenesHero) AdminState.imagenesHero = [];
+                AdminState.imagenesHero.push(evt.target.result);
+                AdminState.fotoHeroActivaIdx = AdminState.imagenesHero.length - 1;
+                fileInput.value = '';
+                renderizarImagenesHeroAdmin();
+                actualizarPreviewHeroAdmin();
+            };
+            reader.readAsDataURL(file);
+        }
+    } else {
+        alert('Por favor selecciona un archivo de imagen desde tu dispositivo.');
+    }
+};
+
+// Eliminar imagen de la rotación
+window.eliminarImagenHeroAdmin = function(idx) {
+    if (!AdminState.imagenesHero) return;
+    AdminState.imagenesHero.splice(idx, 1);
+    if (AdminState.fotoHeroActivaIdx >= AdminState.imagenesHero.length) {
+        AdminState.fotoHeroActivaIdx = Math.max(0, AdminState.imagenesHero.length - 1);
+    }
+    renderizarImagenesHeroAdmin();
+    actualizarPreviewHeroAdmin();
 };
 
 async function guardarConfiguracionAdmin(e) {
     e.preventDefault();
+
+    const heroModoActivo = AdminState.dispositivoCalibracionHero || 'desktop';
+    const sHeroFit = document.getElementById('slider-hero-fit')?.value || 'cover';
+    const sHeroZoom = parseFloat(document.getElementById('slider-hero-zoom')?.value || '1.0');
+    const sHeroPosX = parseInt(document.getElementById('slider-hero-posx')?.value || '50', 10);
+    const sHeroPosY = parseInt(document.getElementById('slider-hero-posy')?.value || '50', 10);
+
+    if (!AdminState.heroAjusteDesktop) AdminState.heroAjusteDesktop = { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 };
+    if (!AdminState.heroAjusteMobile) AdminState.heroAjusteMobile = { fit: 'cover', zoom: 1.0, posX: 50, posY: 50 };
+
+    if (heroModoActivo === 'mobile') {
+        AdminState.heroAjusteMobile = { fit: sHeroFit, zoom: sHeroZoom, posX: sHeroPosX, posY: sHeroPosY };
+    } else {
+        AdminState.heroAjusteDesktop = { fit: sHeroFit, zoom: sHeroZoom, posX: sHeroPosX, posY: sHeroPosY };
+    }
 
     const payload = {
         nombreNegocio: document.getElementById('cfg-nombre').value.trim(),
@@ -2217,6 +2859,16 @@ async function guardarConfiguracionAdmin(e) {
         latitud: parseFloat(document.getElementById('cfg-lat').value) || 10.4075,
         longitud: parseFloat(document.getElementById('cfg-lng').value) || -75.5255,
         historiaNosotros: document.getElementById('cfg-historia').value.trim(),
+        imagenesHero: AdminState.imagenesHero || [],
+        imagenHeroPrincipal: (AdminState.imagenesHero && AdminState.imagenesHero.length > 0) ? AdminState.imagenesHero[0] : '',
+        heroAjusteFit: AdminState.heroAjusteDesktop.fit || sHeroFit,
+        heroAjusteZoom: AdminState.heroAjusteDesktop.zoom !== undefined ? AdminState.heroAjusteDesktop.zoom : sHeroZoom,
+        heroAjustePosX: AdminState.heroAjusteDesktop.posX !== undefined ? AdminState.heroAjusteDesktop.posX : sHeroPosX,
+        heroAjustePosY: AdminState.heroAjusteDesktop.posY !== undefined ? AdminState.heroAjusteDesktop.posY : sHeroPosY,
+        heroAjusteFitMobile: AdminState.heroAjusteMobile.fit || sHeroFit,
+        heroAjusteZoomMobile: AdminState.heroAjusteMobile.zoom !== undefined ? AdminState.heroAjusteMobile.zoom : sHeroZoom,
+        heroAjustePosXMobile: AdminState.heroAjusteMobile.posX !== undefined ? AdminState.heroAjusteMobile.posX : sHeroPosX,
+        heroAjustePosYMobile: AdminState.heroAjusteMobile.posY !== undefined ? AdminState.heroAjusteMobile.posY : sHeroPosY,
         colorGranizado1: document.getElementById('cfg-color1') ? document.getElementById('cfg-color1').value.trim() : '#E11D48',
         colorGranizado2: document.getElementById('cfg-color2') ? document.getElementById('cfg-color2').value.trim() : '#FF007F',
         colorGranizado1Izq: document.getElementById('cfg-color1-izq') ? document.getElementById('cfg-color1-izq').value.trim() : '#10B981',
@@ -2250,6 +2902,12 @@ async function guardarConfiguracionAdmin(e) {
             // Sincronizar sección Nosotros pública en vivo
             if (typeof window.renderizarSeccionNosotros === 'function') {
                 window.renderizarSeccionNosotros(payload);
+            }
+            // Sincronizar Carrusel y Tarjeta Hero pública en vivo
+            if (typeof window.actualizarHeroCarousel === 'function') {
+                window.actualizarHeroCarousel(payload);
+            } else if (typeof window.actualizarHeroCard === 'function') {
+                window.actualizarHeroCard(payload);
             }
         }
     } catch (err) {
@@ -2788,6 +3446,7 @@ async function cargarConfigJuegosAdmin() {
         // Renderizar Tablas de Premios
         renderizarTablaPremiosRuletaAdmin(cfg.premiosRuleta || []);
         renderizarTablaPremiosRaspaAdmin(cfg.premiosRaspa || []);
+        renderizarPremiosAdminEnJuegos();
 
     } catch (err) {
         console.error('Error al cargar config juegos:', err);
@@ -2970,6 +3629,94 @@ window.quitarPremioRaspaAdmin = function (idx) {
     renderizarTablaPremiosRaspaAdmin(AdminState.configJuegos.premiosRaspa);
 };
 
+// ==========================================================
+// PREMIOS DE STOCK RECLAMABLES POR PUNTOS
+// ==========================================================
+window.renderizarPremiosAdminEnJuegos = function () {
+    const tbody = document.getElementById('tabla-admin-premios-stock');
+    if (!tbody) return;
+
+    const prods = AdminState.granizados || [];
+    if (prods.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:24px; color:var(--mut);">No hay productos en el catálogo aún.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = prods.map(g => {
+        const esPremio = g.esPremio === true;
+        const pts = g.puntosCanje || 100;
+        const img = g.imagenUrl || '/img/granifresh-logo.jpg';
+        const cat = (g.categoriaSlug || 'General').toUpperCase();
+        const stock = g.stockDisponible !== undefined ? g.stockDisponible : 99;
+
+        return `
+            <tr id="row-premio-${g.id}" style="${esPremio ? 'background:rgba(255,183,3,0.06);' : ''}">
+                <td>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <img src="${escapeHtmlAdmin(img)}" alt="${escapeHtmlAdmin(g.nombre)}" style="width:36px; height:36px; border-radius:8px; object-fit:cover; border:1px solid rgba(255,255,255,0.1);">
+                        <div>
+                            <strong style="color:#FFF; font-size:0.9rem; display:block;">${escapeHtmlAdmin(g.nombre)}</strong>
+                            <small style="color:${g.activo ? '#10B981' : '#EF4444'}; font-size:0.75rem;">${g.activo ? '🟢 Activo en tienda' : '🔴 Inactivo'}</small>
+                        </div>
+                    </div>
+                </td>
+                <td><span style="color:#38BDF8; font-size:0.8rem; font-weight:700;">${escapeHtmlAdmin(cat)}</span></td>
+                <td><span style="color:#FFF; font-weight:700;">${stock} un.</span></td>
+                <td style="text-align:center;">
+                    <label style="display:inline-flex; align-items:center; cursor:pointer;">
+                        <input type="checkbox" id="chk-premio-inline-${g.id}" ${esPremio ? 'checked' : ''}
+                            style="width:20px; height:20px; accent-color:#FFB703;">
+                    </label>
+                </td>
+                <td>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <input type="number" id="pts-premio-inline-${g.id}" value="${pts}" min="10" step="5"
+                            style="width:80px; padding:5px 8px; border-radius:8px; background:#0F1F17; border:1px solid rgba(255,183,3,0.4); color:#FFD166; font-weight:800; font-size:0.9rem; text-align:center;">
+                        <span style="color:#FFB703; font-weight:700; font-size:0.8rem;">pts</span>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+};
+
+window.actualizarPremioInlineRapido = async function (id) {
+    const chk = document.getElementById(`chk-premio-inline-${id}`);
+    const inp = document.getElementById(`pts-premio-inline-${id}`);
+    if (!chk || !inp) return;
+
+    const esPremio = chk.checked;
+    const puntosCanje = parseInt(inp.value, 10) || 100;
+
+    try {
+        const res = await fetch(`/api/admin/granizados/${id}/premio`, {
+            method: 'PATCH',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ esPremio: esPremio, puntosCanje: puntosCanje })
+        });
+
+        if (res.ok) {
+            const data = await res.json();
+            const g = (AdminState.granizados || []).find(x => x.id === id);
+            if (g) {
+                g.esPremio = esPremio;
+                g.puntosCanje = puntosCanje;
+            }
+            const row = document.getElementById(`row-premio-${id}`);
+            if (row) {
+                row.style.background = esPremio ? 'rgba(255,183,3,0.06)' : '';
+            }
+            if (window.showToast) {
+                window.showToast(esPremio ? `¡Premio activado (${puntosCanje} pts)! 🏆` : 'Premio deshabilitado', 'success');
+            }
+        } else {
+            alert('Error al actualizar el premio');
+        }
+    } catch (e) {
+        console.error('Error al actualizar premio inline:', e);
+    }
+};
+
 window.guardarConfigJuegosAdmin = async function (e) {
     if (e) e.preventDefault();
 
@@ -3052,7 +3799,35 @@ window.guardarConfigJuegosAdmin = async function (e) {
 
         const guardado = await res.json();
         AdminState.configJuegos = guardado;
-        if (window.showToast) window.showToast('¡Configuración de GraniPoints y Dinámicas guardada! 🎮', 'success');
+
+        // Guardar cambios en premios de stock de productos
+        const prodsStock = AdminState.granizados || [];
+        const promesasPremios = [];
+        for (const g of prodsStock) {
+            const chk = document.getElementById(`chk-premio-inline-${g.id}`);
+            const inpPts = document.getElementById(`pts-premio-inline-${g.id}`);
+            if (chk && inpPts) {
+                const esPremio = chk.checked;
+                const puntosCanje = parseInt(inpPts.value, 10) || 100;
+                if (g.esPremio !== esPremio || g.puntosCanje !== puntosCanje) {
+                    g.esPremio = esPremio;
+                    g.puntosCanje = puntosCanje;
+                    promesasPremios.push(
+                        fetch(`/api/admin/granizados/${g.id}/premio`, {
+                            method: 'PATCH',
+                            headers: getAuthHeaders(),
+                            body: JSON.stringify({ esPremio, puntosCanje })
+                        })
+                    );
+                }
+            }
+        }
+        if (promesasPremios.length > 0) {
+            await Promise.all(promesasPremios);
+            renderizarPremiosAdminEnJuegos();
+        }
+
+        if (window.showToast) window.showToast('¡Configuración y Premios guardados exitosamente! 🎮', 'success');
 
     } catch (err) {
         console.error('Error al guardar config juegos:', err);
@@ -3069,3 +3844,1347 @@ function escapeHtmlAdmin(str) {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
 }
+
+// ==========================================================
+// 9. GESTIÓN DE SERVICIOS & EVENTOS (CATERING Y MÁQUINAS)
+// ==========================================================
+async function cargarServiciosAdmin() {
+    try {
+        let servicios = [];
+        let solicitudes = [];
+        try {
+            const [resServicios, resSolicitudes] = await Promise.all([
+                fetch('/api/admin/servicios', { headers: getAuthHeaders() }),
+                fetch('/api/admin/servicios/solicitudes', { headers: getAuthHeaders() })
+            ]);
+            if (resServicios.ok) servicios = await resServicios.json();
+            if (resSolicitudes.ok) solicitudes = await resSolicitudes.json();
+        } catch (e) {}
+
+        // Fallback al endpoint público para garantizar que la vista previa y catálogo siempre tengan la data real
+        if (!servicios || servicios.length === 0) {
+            try {
+                const resPublic = await fetch('/api/public/servicios?_t=' + Date.now());
+                if (resPublic.ok) servicios = await resPublic.json();
+            } catch (e) {}
+        }
+
+        AdminState.servicios = servicios || [];
+        AdminState.solicitudesServicios = solicitudes || [];
+        renderizarTablaServiciosAdmin();
+        renderizarTablaSolicitudesServicios();
+
+        // Auto-cargar en el formulario y en la vista previa el servicio real existente
+        const currentFormId = document.getElementById('servicio-form-id')?.value;
+        if ((!currentFormId || (AdminState.servicios && AdminState.servicios.some(s => s.id === currentFormId))) && AdminState.servicios && AdminState.servicios.length > 0) {
+            editarServicioAdmin(currentFormId || AdminState.servicios[0].id);
+        } else {
+            actualizarPreviewServicioAdmin();
+        }
+
+        actualizarBadgesNavegacion();
+    } catch (err) {
+        console.error('Error al cargar servicios admin:', err);
+    }
+}
+
+function renderizarTablaServiciosAdmin() {
+    const tbody = document.getElementById('tabla-servicios-admin-body');
+    const badgeCount = document.getElementById('badge-servicios-activos-count');
+    if (!tbody) return;
+
+    const servicios = AdminState.servicios || [];
+    if (badgeCount) badgeCount.textContent = `${servicios.length} Servicio${servicios.length === 1 ? '' : 's'}`;
+
+    if (servicios.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:36px; color:var(--mut);">No hay servicios registrados aún. Crea uno nuevo arriba.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = servicios.map(s => {
+        const feats = Array.isArray(s.caracteristicas) ? s.caracteristicas : [];
+        const featsPreview = feats.slice(0, 3).map(f => `• ${escapeHtmlAdmin(f)}`).join('<br>');
+        const extraFeats = feats.length > 3 ? `<br><small style="color:var(--mut);">+ ${feats.length - 3} más...</small>` : '';
+        const img = s.imagenUrl || '/img/granifresh-logo.jpg';
+        const aj = s.ajusteImagen || {};
+        const imgStyle = `object-fit:${aj.fit || 'cover'}; object-position:${aj.posX ?? 50}% ${aj.posY ?? 50}%; transform:scale(${aj.zoom || 1});`;
+        const activoChecked = s.activo ? 'checked' : '';
+        const activoLabel = s.activo ? '<span class="badge-status-pill" style="background:rgba(52,211,153,0.18); color:#34D399; margin-left:6px;">Activo</span>' : '<span class="badge-status-pill" style="background:rgba(239,68,68,0.18); color:#EF4444; margin-left:6px;">Pausado</span>';
+
+        return `
+            <tr>
+                <td>
+                    <div style="width:48px; height:48px; border-radius:8px; overflow:hidden; border:1px solid rgba(255,255,255,0.1); display:grid; place-items:center;">
+                        <img src="${img}" alt="${escapeHtmlAdmin(s.nombre)}" style="width:100%; height:100%; ${imgStyle}" onerror="this.src='/img/granifresh-logo.jpg'">
+                    </div>
+                </td>
+                <td>
+                    <strong style="color:#FFF; display:block; font-size:0.95rem;">${escapeHtmlAdmin(s.nombre)}</strong>
+                    <span style="color:#34D399; font-weight:700; font-size:0.85rem;">${escapeHtmlAdmin(s.precioTexto || 'Cotización')}</span>
+                </td>
+                <td style="font-size:0.82rem; color:#A7F3D0; max-width:280px; line-height:1.4;">
+                    ${featsPreview}${extraFeats}
+                </td>
+                <td style="text-align:center; font-weight:800; color:#FFD13B;">
+                    ${s.orden || 1}
+                </td>
+                <td style="text-align:center;">
+                    <label style="display:inline-flex; align-items:center; cursor:pointer;" title="Pausar o activar en tienda">
+                        <input type="checkbox" ${activoChecked} onchange="toggleActivoServicio('${s.id}')" style="accent-color:#10B981; width:18px; height:18px; cursor:pointer;">
+                        ${activoLabel}
+                    </label>
+                </td>
+                <td style="text-align:right; white-space:nowrap;">
+                    <button type="button" class="btn-action-small" onclick="editarServicioAdmin('${s.id}')" style="margin-right:6px;" title="Editar servicio">
+                        ✏️ Editar
+                    </button>
+                    <button type="button" class="btn-action-small" onclick="eliminarServicioAdmin('${s.id}')" style="background:rgba(239,68,68,0.18); border-color:rgba(239,68,68,0.4); color:#EF4444;" title="Eliminar servicio">
+                        🗑️
+                    </button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+window.actualizarPreviewServicioAdmin = function() {
+    const nombre = document.getElementById('servicio-form-nombre')?.value?.trim() || 'alquiler de maquinas';
+    const precioTexto = document.getElementById('servicio-form-precio-texto')?.value?.trim() || '110.000';
+    let imgUrl = document.getElementById('servicio-form-img')?.value?.trim() || '';
+    if (!imgUrl && AdminState.servicios && AdminState.servicios.length > 0 && AdminState.servicios[0].imagenUrl) {
+        imgUrl = AdminState.servicios[0].imagenUrl;
+        const imgInput = document.getElementById('servicio-form-img');
+        if (imgInput && !imgInput.value) imgInput.value = imgUrl;
+    }
+    const fit = document.getElementById('slider-serv-fit')?.value || 'cover';
+    const zoom = parseFloat(document.getElementById('slider-serv-zoom')?.value || '1.0');
+    const posX = parseInt(document.getElementById('slider-serv-posx')?.value || '50', 10);
+    const posY = parseInt(document.getElementById('slider-serv-posy')?.value || '50', 10);
+    const caracteristicasRaw = document.getElementById('servicio-form-caracteristicas')?.value || '';
+
+    // Update label text values
+    const elZoomVal = document.getElementById('val-serv-zoom');
+    if (elZoomVal) elZoomVal.textContent = zoom.toFixed(2) + 'x';
+    const elPosXVal = document.getElementById('val-serv-posx');
+    if (elPosXVal) elPosXVal.textContent = posX + '%';
+    const elPosYVal = document.getElementById('val-serv-posy');
+    if (elPosYVal) elPosYVal.textContent = posY + '%';
+
+    // Update preview card elements
+    const prevTitle = document.getElementById('admin-preview-serv-title');
+    if (prevTitle) prevTitle.textContent = nombre;
+
+    const prevPrice = document.getElementById('admin-preview-serv-price');
+    if (prevPrice) {
+        prevPrice.textContent = precioTexto;
+        prevPrice.style.display = precioTexto ? 'block' : 'none';
+    }
+
+    const prevImg = document.getElementById('admin-preview-serv-img');
+    if (prevImg) {
+        prevImg.src = (imgUrl && imgUrl.trim() !== '') ? imgUrl : '/img/granifresh-logo.jpg';
+        prevImg.style.objectFit = fit;
+        prevImg.style.objectPosition = `${posX}% ${posY}%`;
+        prevImg.style.transform = `scale(${zoom}) translateZ(0)`;
+        prevImg.style.transformOrigin = 'center center';
+    }
+
+    const prevFeatures = document.getElementById('admin-preview-serv-features');
+    if (prevFeatures) {
+        const feats = caracteristicasRaw.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+        if (feats.length > 0) {
+            prevFeatures.innerHTML = feats.map(f => `<li class="servicio-feature-item"><span class="feat-icon">✓</span> <span>${escapeHtmlAdmin(f)}</span></li>`).join('');
+        } else {
+            prevFeatures.innerHTML = `
+                <li class="servicio-feature-item"><span class="feat-icon">✓</span> <span>sabores totalmente unicos</span></li>
+                <li class="servicio-feature-item"><span class="feat-icon">✓</span> <span>personal calificado</span></li>
+                <li class="servicio-feature-item"><span class="feat-icon">✓</span> <span>tus eventos seran la sensacion</span></li>
+            `;
+        }
+    }
+};
+
+window.setEncuadreServicioPreset = function(preset) {
+    const selFit = document.getElementById('slider-serv-fit');
+    const rngZoom = document.getElementById('slider-serv-zoom');
+    const rngPosX = document.getElementById('slider-serv-posx');
+    const rngPosY = document.getElementById('slider-serv-posy');
+
+    if (preset === 'cover') {
+        if (selFit) selFit.value = 'cover';
+        if (rngZoom) rngZoom.value = '1.0';
+        if (rngPosX) rngPosX.value = '50';
+        if (rngPosY) rngPosY.value = '50';
+    } else if (preset === 'completo') {
+        if (selFit) selFit.value = 'contain';
+        if (rngZoom) rngZoom.value = '0.95';
+        if (rngPosX) rngPosX.value = '50';
+        if (rngPosY) rngPosY.value = '50';
+    } else if (preset === 'reset') {
+        if (selFit) selFit.value = 'cover';
+        if (rngZoom) rngZoom.value = '1.0';
+        if (rngPosX) rngPosX.value = '50';
+        if (rngPosY) rngPosY.value = '50';
+    }
+
+    actualizarPreviewServicioAdmin();
+};
+
+window.guardarServicioAdmin = async function(e) {
+    if (e && e.preventDefault) e.preventDefault();
+
+    const id = document.getElementById('servicio-form-id')?.value?.trim();
+    const nombre = document.getElementById('servicio-form-nombre')?.value?.trim();
+    const precioTexto = document.getElementById('servicio-form-precio-texto')?.value?.trim();
+    const orden = parseInt(document.getElementById('servicio-form-orden')?.value, 10) || 1;
+    const imagenUrl = document.getElementById('servicio-form-img')?.value?.trim();
+    const activo = document.getElementById('servicio-form-activo')?.checked ?? true;
+    const caracteristicasRaw = document.getElementById('servicio-form-caracteristicas')?.value || '';
+
+    if (!nombre || !precioTexto || !imagenUrl) {
+        alert('Por favor completa todos los campos requeridos (*).');
+        return;
+    }
+
+    const caracteristicas = caracteristicasRaw
+        .split('\n')
+        .map(l => l.trim())
+        .filter(l => l.length > 0);
+
+    const ajusteImagen = {
+        fit: document.getElementById('slider-serv-fit')?.value || 'cover',
+        zoom: parseFloat(document.getElementById('slider-serv-zoom')?.value || '1.0'),
+        posX: parseInt(document.getElementById('slider-serv-posx')?.value || '50', 10),
+        posY: parseInt(document.getElementById('slider-serv-posy')?.value || '50', 10)
+    };
+
+    const payload = {
+        id: id || null,
+        nombre: nombre,
+        precioTexto: precioTexto,
+        precioReferencia: 0,
+        orden: orden,
+        imagenUrl: imagenUrl,
+        activo: activo,
+        caracteristicas: caracteristicas,
+        ajusteImagen: ajusteImagen
+    };
+
+    const submitBtn = document.getElementById('btn-submit-servicio');
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Guardando...';
+    }
+
+    try {
+        const res = await fetch('/api/admin/servicios', {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            alert(errData.error || 'Error al guardar el servicio');
+            return;
+        }
+
+        if (window.showToast) {
+            window.showToast(id ? '¡Servicio actualizado correctamente!' : '¡Nuevo servicio publicado con éxito! 🎉', 'success');
+        }
+
+        limpiarFormularioServicioAdmin();
+        await cargarServiciosAdmin();
+
+    } catch (err) {
+        console.error('Error al guardar servicio:', err);
+        alert('Error al conectar con el servidor.');
+    } finally {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '💾 Guardar Servicio';
+        }
+    }
+};
+
+window.limpiarFormularioServicioAdmin = function() {
+    const form = document.getElementById('form-admin-servicio');
+    if (form) form.reset();
+    const idEl = document.getElementById('servicio-form-id');
+    if (idEl) idEl.value = '';
+    const titleEl = document.getElementById('servicio-form-title');
+    if (titleEl) titleEl.innerHTML = '<span>✨</span> Crear Nuevo Servicio o Paquete';
+    const cancelBtn = document.getElementById('btn-cancelar-edicion-servicio');
+    if (cancelBtn) cancelBtn.style.display = 'none';
+    const submitBtn = document.getElementById('btn-submit-servicio');
+    if (submitBtn) submitBtn.innerHTML = '💾 Guardar Servicio';
+    const actCheck = document.getElementById('servicio-form-activo');
+    if (actCheck) actCheck.checked = true;
+    setEncuadreServicioPreset('reset');
+    actualizarPreviewServicioAdmin();
+};
+
+window.editarServicioAdmin = function(id) {
+    const s = (AdminState.servicios || []).find(x => x.id === id);
+    if (!s) return;
+
+    const idEl = document.getElementById('servicio-form-id');
+    if (idEl) idEl.value = s.id;
+    const nomEl = document.getElementById('servicio-form-nombre');
+    if (nomEl) nomEl.value = s.nombre || '';
+    const pTxtEl = document.getElementById('servicio-form-precio-texto');
+    if (pTxtEl) pTxtEl.value = s.precioTexto || '';
+    const ordEl = document.getElementById('servicio-form-orden');
+    if (ordEl) ordEl.value = s.orden || 1;
+    const imgEl = document.getElementById('servicio-form-img');
+    if (imgEl) imgEl.value = s.imagenUrl || '';
+    const actEl = document.getElementById('servicio-form-activo');
+    if (actEl) actEl.checked = s.activo !== false;
+    const featsEl = document.getElementById('servicio-form-caracteristicas');
+    if (featsEl) featsEl.value = (s.caracteristicas || []).join('\n');
+
+    const aj = s.ajusteImagen || {};
+    const selFit = document.getElementById('slider-serv-fit');
+    if (selFit) selFit.value = aj.fit || 'cover';
+    const rngZoom = document.getElementById('slider-serv-zoom');
+    if (rngZoom) rngZoom.value = (aj.zoom !== undefined && aj.zoom !== null) ? aj.zoom : 1.0;
+    const rngPosX = document.getElementById('slider-serv-posx');
+    if (rngPosX) rngPosX.value = (aj.posX !== undefined && aj.posX !== null) ? aj.posX : 50;
+    const rngPosY = document.getElementById('slider-serv-posy');
+    if (rngPosY) rngPosY.value = (aj.posY !== undefined && aj.posY !== null) ? aj.posY : 50;
+
+    actualizarPreviewServicioAdmin();
+
+    const titleEl = document.getElementById('servicio-form-title');
+    if (titleEl) titleEl.innerHTML = '<span>✏️</span> Editando: ' + escapeHtmlAdmin(s.nombre);
+    const cancelBtn = document.getElementById('btn-cancelar-edicion-servicio');
+    if (cancelBtn) cancelBtn.style.display = 'inline-block';
+    const submitBtn = document.getElementById('btn-submit-servicio');
+    if (submitBtn) submitBtn.innerHTML = '💾 Actualizar Servicio';
+
+    const card = document.querySelector('#tab-content-servicios .admin-cat-manager-card');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
+
+window.toggleActivoServicio = async function(id) {
+    try {
+        const serv = (AdminState.servicios || []).find(s => s.id === id);
+        const estadoPrevio = serv ? serv.activo : true;
+        const nuevoEstado = !estadoPrevio;
+        if (serv) serv.activo = nuevoEstado;
+        renderizarTablaServiciosAdmin();
+
+        if (typeof window.sincronizarServiciosDesdeAdmin === 'function') {
+            window.sincronizarServiciosDesdeAdmin(AdminState.servicios);
+        }
+
+        const res = await fetch(`/api/admin/servicios/${id}/toggle-activo`, {
+            method: 'PATCH',
+            headers: getAuthHeaders()
+        });
+        if (res.ok) {
+            const data = await res.json();
+            if (serv) serv.activo = data.activo;
+            renderizarTablaServiciosAdmin();
+            if (typeof window.sincronizarServiciosDesdeAdmin === 'function') {
+                window.sincronizarServiciosDesdeAdmin(AdminState.servicios);
+            }
+            if (window.showToast) {
+                window.showToast(data.activo ? 'Servicio activado en la tienda' : 'Servicio pausado de la tienda', 'info');
+            }
+        } else {
+            if (serv) serv.activo = estadoPrevio;
+            renderizarTablaServiciosAdmin();
+            if (typeof window.sincronizarServiciosDesdeAdmin === 'function') {
+                window.sincronizarServiciosDesdeAdmin(AdminState.servicios);
+            }
+        }
+    } catch (e) {
+        console.error('Error al cambiar estado activo de servicio:', e);
+    }
+};
+
+window.eliminarServicioAdmin = async function(id) {
+    if (!confirm('¿Estás seguro de que deseas eliminar este servicio? Los clientes ya no podrán cotizarlo.')) return;
+
+    try {
+        const res = await fetch(`/api/admin/servicios/${id}`, {
+            method: 'DELETE',
+            headers: getAuthHeaders()
+        });
+        if (res.ok) {
+            if (window.showToast) window.showToast('Servicio eliminado exitosamente', 'success');
+            await cargarServiciosAdmin();
+        }
+    } catch (e) {
+        console.error('Error al eliminar servicio:', e);
+    }
+};
+
+window.subirImagenServicioAdmin = async function(input) {
+    if (input && input.files && input.files[0]) {
+        const file = input.files[0];
+        if (window.showToast) window.showToast('☁️ Subiendo foto a Cloudinary...', 'info');
+        try {
+            const url = await window.subirArchivoACloudinary(file, 'servicios');
+            const inputUrl = document.getElementById('servicio-form-img');
+            if (inputUrl) {
+                inputUrl.value = url;
+                actualizarPreviewServicioAdmin();
+            }
+            if (window.showToast) window.showToast('✅ ¡Foto subida a Cloudinary con éxito!', 'success');
+        } catch (err) {
+            console.warn('Fallo subida Cloudinary, usando vista local:', err);
+            if (window.showToast) window.showToast(err.message, 'warning');
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const inputUrl = document.getElementById('servicio-form-img');
+                if (inputUrl) {
+                    inputUrl.value = evt.target.result;
+                    actualizarPreviewServicioAdmin();
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+    }
+};
+
+window.cargarSolicitudesServiciosAdmin = async function() {
+    try {
+        const res = await fetch('/api/admin/servicios/solicitudes', { headers: getAuthHeaders() });
+        if (res.ok) {
+            AdminState.solicitudesServicios = await res.json();
+            renderizarTablaSolicitudesServicios();
+            actualizarBadgesNavegacion();
+        }
+    } catch (err) {
+        console.error('Error al cargar solicitudes de servicio:', err);
+    }
+};
+
+function renderizarTablaSolicitudesServicios() {
+    const tbody = document.getElementById('tabla-solicitudes-servicios-body');
+    if (!tbody) return;
+
+    const sols = AdminState.solicitudesServicios || [];
+    if (sols.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:36px; color:var(--mut);">No se han recibido solicitudes de cotización aún.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = sols.map(sol => {
+        let fStr = 'Reciente';
+        if (sol.fechaCreacion) {
+            const d = new Date(sol.fechaCreacion);
+            fStr = d.toLocaleDateString('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+        }
+
+        // WhatsApp direct link to client
+        let telLimpio = String(sol.clienteTelefono || '').replace(/\D/g, '');
+        if (!telLimpio.startsWith('57') && telLimpio.length === 10) telLimpio = '57' + telLimpio;
+        const msgResp = `¡Hola ${sol.clienteNombre}! 🍧 Te saludamos desde Granifresh. Vemos que solicitaste cotización para *${sol.servicioNombre || 'Servicio Granifresh'}* el día *${sol.fechaEvento}* en *${sol.lugarEvento}*. Cuéntanos más detalles para coordinar tu servicio.`;
+        const waLink = `https://wa.me/${telLimpio}?text=${encodeURIComponent(msgResp)}`;
+
+        const stColors = {
+            'PENDIENTE': { bg: 'rgba(255, 183, 3, 0.2)', text: '#FFB703', border: 'rgba(255, 183, 3, 0.4)' },
+            'CONTACTADO': { bg: 'rgba(0, 240, 255, 0.15)', text: '#00F0FF', border: 'rgba(0, 240, 255, 0.35)' },
+            'CONFIRMADO': { bg: 'rgba(52, 211, 153, 0.2)', text: '#34D399', border: 'rgba(52, 211, 153, 0.4)' },
+            'CANCELADO': { bg: 'rgba(239, 68, 68, 0.18)', text: '#EF4444', border: 'rgba(239, 68, 68, 0.4)' }
+        };
+        const curSt = sol.estado || 'PENDIENTE';
+        const stStyle = stColors[curSt] || stColors['PENDIENTE'];
+
+        return `
+            <tr>
+                <td style="font-size:0.82rem; color:var(--mut); white-space:nowrap;">
+                    ${fStr}
+                </td>
+                <td>
+                    <strong style="color:#FFD13B; font-size:0.9rem;">${escapeHtmlAdmin(sol.servicioNombre || 'Servicio Especial')}</strong>
+                </td>
+                <td>
+                    <div style="font-weight:700; color:#FFF;">${escapeHtmlAdmin(sol.clienteNombre || 'Cliente')}</div>
+                    <a href="${waLink}" target="_blank" style="color:#00F0FF; font-size:0.85rem; text-decoration:none; display:inline-flex; align-items:center; gap:4px; margin-top:2px;" title="Abrir chat de WhatsApp con el cliente">
+                        📱 ${escapeHtmlAdmin(sol.clienteTelefono || '')}
+                    </a>
+                </td>
+                <td>
+                    <div style="font-size:0.85rem; color:#A7F3D0; font-weight:700;">📅 ${escapeHtmlAdmin(sol.fechaEvento || '')}</div>
+                    <div style="font-size:0.8rem; color:var(--mut);">📍 ${escapeHtmlAdmin(sol.lugarEvento || '')}</div>
+                </td>
+                <td style="font-size:0.82rem; color:#E0E0E0; max-width:240px; line-height:1.4;">
+                    ${escapeHtmlAdmin(sol.descripcion || '')}
+                </td>
+                <td style="text-align:center;">
+                    <select class="form-control" onchange="cambiarEstadoSolicitudServicio('${sol.id}', this.value)" style="padding:4px 8px; font-size:0.78rem; font-weight:800; border-radius:8px; background:${stStyle.bg}; color:${stStyle.text}; border:1px solid ${stStyle.border}; cursor:pointer;">
+                        <option value="PENDIENTE" ${curSt === 'PENDIENTE' ? 'selected' : ''}>⏳ PENDIENTE</option>
+                        <option value="CONTACTADO" ${curSt === 'CONTACTADO' ? 'selected' : ''}>💬 CONTACTADO</option>
+                        <option value="CONFIRMADO" ${curSt === 'CONFIRMADO' ? 'selected' : ''}>✅ CONFIRMADO</option>
+                        <option value="CANCELADO" ${curSt === 'CANCELADO' ? 'selected' : ''}>❌ CANCELADO</option>
+                    </select>
+                </td>
+                <td style="text-align:right; white-space:nowrap;">
+                    <a href="${waLink}" target="_blank" class="btn-action-small" style="background:rgba(52,211,153,0.18); border-color:rgba(52,211,153,0.4); color:#34D399; margin-right:4px; text-decoration:none; display:inline-flex; align-items:center; gap:4px;" title="Contactar por WhatsApp">
+                        📱 Contactar
+                    </a>
+                    <button type="button" class="btn-action-small" onclick="eliminarSolicitudServicio('${sol.id}')" style="background:rgba(239,68,68,0.18); border-color:rgba(239,68,68,0.4); color:#EF4444;" title="Eliminar registro">
+                        🗑️
+                    </button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+window.cambiarEstadoSolicitudServicio = async function(id, nuevoEstado) {
+    try {
+        const res = await fetch(`/api/admin/servicios/solicitudes/${id}/estado`, {
+            method: 'PATCH',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ estado: nuevoEstado })
+        });
+        if (res.ok) {
+            const sol = (AdminState.solicitudesServicios || []).find(x => x.id === id);
+            if (sol) sol.estado = nuevoEstado;
+            renderizarTablaSolicitudesServicios();
+            actualizarBadgesNavegacion();
+            if (window.showToast) window.showToast(`Estado actualizado a ${nuevoEstado}`, 'info');
+        }
+    } catch (e) {
+        console.error('Error al cambiar estado de solicitud:', e);
+    }
+};
+
+window.eliminarSolicitudServicio = async function(id) {
+    if (!confirm('¿Deseas eliminar este registro de cotización?')) return;
+
+    try {
+        const res = await fetch(`/api/admin/servicios/solicitudes/${id}`, {
+            method: 'DELETE',
+            headers: getAuthHeaders()
+        });
+        if (res.ok) {
+            AdminState.solicitudesServicios = (AdminState.solicitudesServicios || []).filter(x => x.id !== id);
+            renderizarTablaSolicitudesServicios();
+            actualizarBadgesNavegacion();
+            if (window.showToast) window.showToast('Solicitud eliminada', 'info');
+        }
+    } catch (e) {
+        console.error('Error al eliminar solicitud:', e);
+    }
+};
+
+window.cargarServiciosAdmin = cargarServiciosAdmin;
+
+// ==========================================================
+// 8. MÓDULO PUNTO DE VENTA (POS) - VENTAS LOCAL MOSTRADOR
+// ==========================================================
+async function cargarPosAdmin() {
+    try {
+        if (!AdminState.granizados || AdminState.granizados.length === 0) {
+            const resG = await fetch('/api/admin/granizados', { headers: getAuthHeaders() });
+            if (resG.ok) AdminState.granizados = await resG.json();
+        }
+        if (!AdminState.pedidos || AdminState.pedidos.length === 0) {
+            const resP = await fetch('/api/admin/pedidos', { headers: getAuthHeaders() });
+            if (resP.ok) AdminState.pedidos = await resP.json();
+        }
+        if (!AdminState.clientes || AdminState.clientes.length === 0) {
+            try {
+                const resC = await fetch('/api/admin/clientes', { headers: getAuthHeaders() });
+                if (resC.ok) AdminState.clientes = await resC.json();
+            } catch (ignored) {}
+        }
+    } catch (e) {
+        console.error('Error al precargar datos POS:', e);
+    }
+
+    renderizarCategoriasPos();
+    renderizarCatalogoPos();
+    renderizarTicketPos();
+    renderizarHistorialVentasPos();
+}
+
+function renderizarCategoriasPos() {
+    const track = document.getElementById('pos-categories-pills');
+    if (!track) return;
+
+    const catsSet = new Set();
+    (AdminState.categorias || []).forEach(c => {
+        if (c && c.nombre) catsSet.add(c.nombre.trim());
+    });
+    (AdminState.granizados || []).forEach(g => {
+        if (g && g.categoria) catsSet.add(g.categoria.trim());
+    });
+
+    const activeCat = AdminState.posFiltroCat || 'TODOS';
+    let html = `<button type="button" class="pos-cat-pill ${activeCat === 'TODOS' ? 'active' : ''}" data-cat="TODOS" onclick="filtrarCategoriaPos('TODOS')">🌟 Todos</button>`;
+
+    catsSet.forEach(cat => {
+        const isActive = activeCat.toUpperCase() === cat.toUpperCase();
+        html += `<button type="button" class="pos-cat-pill ${isActive ? 'active' : ''}" data-cat="${cat}" onclick="filtrarCategoriaPos('${cat.replace(/'/g, "\\'")}')">${cat}</button>`;
+    });
+
+    track.innerHTML = html;
+}
+
+function filtrarCategoriaPos(cat) {
+    AdminState.posFiltroCat = cat;
+    document.querySelectorAll('.pos-cat-pill').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-cat') === cat);
+    });
+    renderizarCatalogoPos();
+}
+
+function filtrarCatalogoPos() {
+    const input = document.getElementById('pos-search-input');
+    AdminState.posFiltroBusqueda = input ? input.value.trim().toLowerCase() : '';
+    renderizarCatalogoPos();
+}
+
+function renderizarCatalogoPos() {
+    const container = document.getElementById('pos-products-container');
+    if (!container) return;
+
+    let items = (AdminState.granizados || []).filter(g => {
+        // Solo granizados activos
+        if (g.disponible === false || g.pausado === true) return false;
+        
+        // Filtro categoría
+        if (AdminState.posFiltroCat && AdminState.posFiltroCat !== 'TODOS') {
+            const gCat = (g.categoria || '').toUpperCase();
+            if (gCat !== AdminState.posFiltroCat.toUpperCase()) return false;
+        }
+
+        // Filtro búsqueda
+        if (AdminState.posFiltroBusqueda) {
+            const nom = (g.nombre || '').toLowerCase();
+            const desc = (g.descripcion || '').toLowerCase();
+            if (!nom.includes(AdminState.posFiltroBusqueda) && !desc.includes(AdminState.posFiltroBusqueda)) {
+                return false;
+            }
+        }
+        return true;
+    });
+
+    if (items.length === 0) {
+        container.innerHTML = `
+            <div style="grid-column: 1/-1; text-align: center; padding: 40px 16px; color: var(--mut); background: rgba(255,255,255,0.02); border-radius: 14px; border: 1px dashed rgba(255,255,255,0.08);">
+                <div style="font-size: 2.2rem; margin-bottom: 8px;">🥤❄️</div>
+                <h4 style="color: #FFF; margin: 0 0 4px;">No se encontraron granizados</h4>
+                <p style="margin: 0; font-size: 0.85rem;">Prueba con otra búsqueda o cambia de categoría.</p>
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = items.map(g => {
+        const stock = (g.stockDisponible !== undefined && g.stockDisponible !== null) ? g.stockDisponible : 25;
+        const stockClass = stock <= 3 ? 'low' : 'ok';
+        const stockTxt = stock <= 0 ? 'Agotado' : `${stock} disp.`;
+        const imgUrl = (g.imagenUrl && g.imagenUrl.trim()) ? g.imagenUrl : '/img/granifresh-logo.jpg';
+
+        // Precios por tamaño
+        const p12 = (g.preciosPorTamano && g.preciosPorTamano['12oz']) ? g.preciosPorTamano['12oz'] : (g.precioBase || 13000);
+        const p16 = (g.preciosPorTamano && g.preciosPorTamano['16oz']) ? g.preciosPorTamano['16oz'] : Math.round(p12 * 1.25);
+        const p24 = (g.preciosPorTamano && g.preciosPorTamano['24oz']) ? g.preciosPorTamano['24oz'] : Math.round(p12 * 1.6);
+
+        const safeNom = (g.nombre || 'Granizado').replace(/'/g, "\\'");
+
+        return `
+            <div class="pos-product-card" data-id="${g.id}">
+                <div class="pos-card-thumb-wrap">
+                    <img src="${imgUrl}" alt="${g.nombre}" class="pos-card-thumb-img" onerror="this.src='/img/granifresh-logo.jpg'">
+                    <span class="pos-card-stock-pill ${stockClass}">${stockTxt}</span>
+                </div>
+                <h4 class="pos-card-name" title="${g.nombre}">${g.nombre}</h4>
+                <div class="pos-card-sizes-grid">
+                    <button type="button" class="pos-size-add-btn" onclick="agregarItemPos('${g.id}', '12oz', ${p12})" ${stock <= 0 ? 'disabled' : ''} title="Añadir 12oz">
+                        <span class="pos-size-label">12oz</span>
+                        <span class="pos-size-price">${fmtMoney(p12)}</span>
+                    </button>
+                    <button type="button" class="pos-size-add-btn" onclick="agregarItemPos('${g.id}', '16oz', ${p16})" ${stock <= 0 ? 'disabled' : ''} title="Añadir 16oz">
+                        <span class="pos-size-label">16oz</span>
+                        <span class="pos-size-price">${fmtMoney(p16)}</span>
+                    </button>
+                    <button type="button" class="pos-size-add-btn" onclick="agregarItemPos('${g.id}', '24oz', ${p24})" ${stock <= 0 ? 'disabled' : ''} title="Añadir 24oz">
+                        <span class="pos-size-label">24oz</span>
+                        <span class="pos-size-price">${fmtMoney(p24)}</span>
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function agregarItemPos(granizadoId, tamano, precio) {
+    const granizado = (AdminState.granizados || []).find(g => g.id === granizadoId);
+    if (!granizado) return;
+
+    const stock = granizado.stockDisponible ?? 25;
+    if (stock <= 0) {
+        if (window.showToast) window.showToast(`El sabor ${granizado.nombre} está agotado`, 'error');
+        return;
+    }
+
+    if (!AdminState.posTicket) {
+        AdminState.posTicket = { items: [], metodoPago: 'EFECTIVO', pagaCon: 0, clienteTel: '', clienteNombre: 'Cliente Mostrador' };
+    }
+    if (!AdminState.posTicket.items) AdminState.posTicket.items = [];
+
+    const existingIdx = AdminState.posTicket.items.findIndex(it => it.granizadoId === granizadoId && it.tamano === tamano);
+    if (existingIdx >= 0) {
+        const itemActual = AdminState.posTicket.items[existingIdx];
+        if (itemActual.cantidad + 1 > stock) {
+            if (window.showToast) window.showToast(`Solo hay ${stock} existencias disponibles`, 'warning');
+            return;
+        }
+        itemActual.cantidad += 1;
+    } else {
+        AdminState.posTicket.items.push({
+            granizadoId: granizado.id,
+            granizadoNombre: granizado.nombre,
+            tamano: tamano,
+            cantidad: 1,
+            precioUnitario: precio
+        });
+    }
+
+    renderizarTicketPos();
+}
+
+function modificarCantidadPos(index, delta) {
+    if (!AdminState.posTicket || !AdminState.posTicket.items[index]) return;
+
+    const item = AdminState.posTicket.items[index];
+    const granizado = (AdminState.granizados || []).find(g => g.id === item.granizadoId);
+    const stock = granizado ? (granizado.stockDisponible ?? 25) : 99;
+
+    const nuevaCant = item.cantidad + delta;
+    if (nuevaCant <= 0) {
+        AdminState.posTicket.items.splice(index, 1);
+    } else {
+        if (nuevaCant > stock) {
+            if (window.showToast) window.showToast(`Máximo ${stock} vasos disponibles`, 'warning');
+            return;
+        }
+        item.cantidad = nuevaCant;
+    }
+
+    renderizarTicketPos();
+}
+
+function eliminarItemPos(index) {
+    if (!AdminState.posTicket || !AdminState.posTicket.items[index]) return;
+    AdminState.posTicket.items.splice(index, 1);
+    renderizarTicketPos();
+}
+
+function limpiarTicketPos() {
+    AdminState.posTicket = {
+        items: [],
+        metodoPago: AdminState.posTicket ? AdminState.posTicket.metodoPago : 'EFECTIVO',
+        pagaCon: 0,
+        clienteTel: '',
+        clienteNombre: 'Cliente Mostrador'
+    };
+
+    const inputPagaCon = document.getElementById('pos-paga-con-input');
+    if (inputPagaCon) inputPagaCon.value = '';
+
+    const inputTel = document.getElementById('pos-input-cliente-tel');
+    if (inputTel) inputTel.value = '';
+
+    const badgeCust = document.getElementById('pos-cust-info-badge');
+    if (badgeCust) {
+        badgeCust.style.display = 'none';
+        badgeCust.innerHTML = '';
+    }
+
+    renderizarTicketPos();
+}
+
+function renderizarTicketPos() {
+    const container = document.getElementById('pos-ticket-items-container');
+    const elTotalItems = document.getElementById('pos-sum-total-items');
+    const elTotalAmount = document.getElementById('pos-sum-total-amount');
+    const elBtnCheckout = document.getElementById('btn-pos-cobrar-orden');
+    const elBtnAmount = document.getElementById('pos-btn-checkout-amount');
+
+    const items = AdminState.posTicket ? (AdminState.posTicket.items || []) : [];
+
+    if (!container) return;
+
+    if (items.length === 0) {
+        container.innerHTML = `
+            <div class="pos-ticket-empty">
+                <span style="font-size: 2rem;">🥤🧾</span>
+                <p style="margin: 0;">Toca cualquier vaso del catálogo para agregarlo a la orden.</p>
+            </div>
+        `;
+        if (elTotalItems) elTotalItems.textContent = '0 vasos';
+        if (elTotalAmount) elTotalAmount.textContent = '$0';
+        if (elBtnAmount) elBtnAmount.textContent = '$0';
+        if (elBtnCheckout) elBtnCheckout.disabled = true;
+        calcularCambioPos();
+        return;
+    }
+
+    let cantTotal = 0;
+    let montoTotal = 0;
+
+    container.innerHTML = items.map((it, idx) => {
+        const sub = it.precioUnitario * it.cantidad;
+        cantTotal += it.cantidad;
+        montoTotal += sub;
+
+        return `
+            <div class="pos-ticket-item-row">
+                <div class="pos-item-info">
+                    <div class="pos-item-name">${it.granizadoNombre}</div>
+                    <span class="pos-item-meta">${it.tamano} · ${fmtMoney(it.precioUnitario)} c/u</span>
+                </div>
+                <div class="pos-item-qty-controls">
+                    <button type="button" class="pos-qty-btn" onclick="modificarCantidadPos(${idx}, -1)" title="Reducir">－</button>
+                    <span class="pos-qty-num">${it.cantidad}</span>
+                    <button type="button" class="pos-qty-btn" onclick="modificarCantidadPos(${idx}, 1)" title="Aumentar">＋</button>
+                </div>
+                <div class="pos-item-subtotal">${fmtMoney(sub)}</div>
+                <button type="button" class="pos-item-del-btn" onclick="eliminarItemPos(${idx})" title="Eliminar">✕</button>
+            </div>
+        `;
+    }).join('');
+
+    if (elTotalItems) elTotalItems.textContent = `${cantTotal} vaso${cantTotal !== 1 ? 's' : ''}`;
+    if (elTotalAmount) elTotalAmount.textContent = fmtMoney(montoTotal);
+    if (elBtnAmount) elBtnAmount.textContent = fmtMoney(montoTotal);
+    if (elBtnCheckout) elBtnCheckout.disabled = false;
+
+    calcularCambioPos();
+}
+
+function seleccionarMetodoPagoPos(metodo) {
+    if (!AdminState.posTicket) AdminState.posTicket = { items: [] };
+    AdminState.posTicket.metodoPago = metodo;
+
+    document.querySelectorAll('.pos-method-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-method') === metodo);
+    });
+
+    const boxCalc = document.getElementById('pos-cash-calculator');
+    if (boxCalc) {
+        boxCalc.style.display = metodo === 'EFECTIVO' ? 'flex' : 'none';
+    }
+
+    calcularCambioPos();
+}
+
+function aplicarBilletePos(valor) {
+    const total = (AdminState.posTicket?.items || []).reduce((s, it) => s + (it.precioUnitario * it.cantidad), 0);
+    const input = document.getElementById('pos-paga-con-input');
+    if (!input) return;
+
+    if (valor === 'EXACTO') {
+        input.value = total;
+    } else {
+        input.value = Number(valor);
+    }
+
+    calcularCambioPos();
+}
+
+function calcularCambioPos() {
+    const total = (AdminState.posTicket?.items || []).reduce((s, it) => s + (it.precioUnitario * it.cantidad), 0);
+    const input = document.getElementById('pos-paga-con-input');
+    const displayValor = document.getElementById('pos-cambio-valor');
+    if (!displayValor) return;
+
+    const pagaCon = Number(input?.value || 0);
+    const metodo = AdminState.posTicket?.metodoPago || 'EFECTIVO';
+
+    if (metodo !== 'EFECTIVO') {
+        displayValor.textContent = '$0';
+        return;
+    }
+
+    if (pagaCon <= 0) {
+        displayValor.textContent = '$0';
+        displayValor.style.color = '#34D399';
+        return;
+    }
+
+    const cambio = pagaCon - total;
+    if (cambio < 0) {
+        displayValor.textContent = `Faltan ${fmtMoney(Math.abs(cambio))}`;
+        displayValor.style.color = '#EF4444';
+    } else {
+        displayValor.textContent = fmtMoney(cambio);
+        displayValor.style.color = '#34D399';
+    }
+}
+
+function buscarClientePosEnVivo() {
+    const input = document.getElementById('pos-input-cliente-tel');
+    const badge = document.getElementById('pos-cust-info-badge');
+    if (!input || !badge) return;
+
+    const raw = input.value.trim();
+    const tel = raw.replace(/\D/g, '');
+
+    if (tel.length >= 7) {
+        const cl = (AdminState.clientes || []).find(c => (c.telefono || '').replace(/\D/g, '').includes(tel));
+        if (cl) {
+            AdminState.posTicket.clienteTel = cl.telefono;
+            AdminState.posTicket.clienteNombre = cl.nombre || 'Cliente';
+            badge.style.display = 'flex';
+            badge.innerHTML = `⭐ <b>${cl.nombre}</b> · <span class="admin-badge-granipoints">${cl.granipoints || 0} pts</span>`;
+        } else {
+            AdminState.posTicket.clienteTel = tel;
+            AdminState.posTicket.clienteNombre = 'Cliente Mostrador';
+            badge.style.display = 'flex';
+            badge.innerHTML = `📱 Tel: <b>${tel}</b> (Cliente nuevo · Acumulará puntos)`;
+        }
+    } else {
+        AdminState.posTicket.clienteTel = '';
+        AdminState.posTicket.clienteNombre = 'Cliente Mostrador';
+        badge.style.display = 'none';
+        badge.innerHTML = '';
+    }
+}
+
+async function procesarCobroPos() {
+    const ticket = AdminState.posTicket;
+    if (!ticket || !ticket.items || ticket.items.length === 0) {
+        if (window.showToast) window.showToast('El ticket está vacío. Selecciona algún granizado.', 'warning');
+        return;
+    }
+
+    const btn = document.getElementById('btn-pos-cobrar-orden');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<span>⏳</span> Registrando venta...`;
+    }
+
+    const payload = {
+        clienteNombre: ticket.clienteNombre || 'Cliente Mostrador',
+        clienteTelefono: ticket.clienteTel || '',
+        metodoPago: ticket.metodoPago || 'EFECTIVO',
+        tipoEntrega: 'PRESENCIAL',
+        items: ticket.items.map(it => ({
+            granizadoId: it.granizadoId,
+            granizadoNombre: it.granizadoNombre,
+            tamano: it.tamano,
+            cantidad: it.cantidad,
+            precioUnitario: it.precioUnitario
+        }))
+    };
+
+    try {
+        const res = await fetch('/api/admin/pedidos/pos', {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (res.ok && data.exito) {
+            const pedido = data.pedido;
+            AdminState.posUltimoPedido = pedido;
+
+            // Guardar cálculo de cambio para el recibo
+            const inputPagaCon = document.getElementById('pos-paga-con-input');
+            const pagaCon = Number(inputPagaCon?.value || pedido.total);
+            AdminState.posUltimoCambio = {
+                pagaCon: Math.max(pagaCon, pedido.total),
+                devuelta: Math.max(0, pagaCon - pedido.total)
+            };
+
+            // Renderizar preview de recibo
+            renderizarReciboPreview(pedido);
+
+            // Abrir modal de éxito
+            const modal = document.getElementById('modal-pos-exito-recibo');
+            if (modal) modal.style.display = 'flex';
+
+            // Limpiar ticket para la siguiente venta
+            limpiarTicketPos();
+
+            // Refrescar métricas del Dashboard e inventario
+            cargarDashboard();
+            renderizarHistorialVentasPos();
+
+            if (window.showToast) window.showToast(`¡Venta ${pedido.codigoPedido} completada!`, 'success');
+        } else {
+            alert('Error al registrar la venta: ' + (data.error || 'Ocurrió un error'));
+        }
+    } catch (e) {
+        console.error('Error al procesar cobro POS:', e);
+        alert('Error de conexión al registrar la venta');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = `<span class="pos-btn-icon">⚡</span> <span class="pos-btn-text">COBRAR Y ENTREGAR</span> <strong id="pos-btn-checkout-amount">$0</strong>`;
+            renderizarTicketPos();
+        }
+    }
+}
+
+function renderizarReciboPreview(pedido) {
+    const preview = document.getElementById('pos-receipt-preview-content');
+    if (!preview || !pedido) return;
+
+    const fechaStr = new Date(pedido.fechaCreacion || Date.now()).toLocaleString('es-CO');
+    const items = pedido.items || [];
+    const cambioInfo = AdminState.posUltimoCambio || { pagaCon: pedido.total, devuelta: 0 };
+
+    let itemsHtml = '';
+    items.forEach(it => {
+        const sub = it.precioUnitario * it.cantidad;
+        itemsHtml += `<div>${it.cantidad}x ${it.granizadoNombre} (${it.tamano}) <span style="float:right;">${fmtMoney(sub)}</span></div>`;
+    });
+
+    preview.innerHTML = `
+        <div style="text-align: center; font-weight: bold; font-size: 1rem; margin-bottom: 4px;">GRANIFRESH ARTESANAL</div>
+        <div style="text-align: center; font-size: 0.78rem; margin-bottom: 6px;">Granizados 100% Fruta Natural</div>
+        <div style="text-align: center; font-size: 0.75rem; color: #555;">NIT/RUT: Granifresh Cartagena</div>
+        <hr>
+        <div><b>TICKET:</b> ${pedido.codigoPedido}</div>
+        <div><b>FECHA:</b> ${fechaStr}</div>
+        <div><b>CLIENTE:</b> ${pedido.clienteNombre}</div>
+        <div><b>TIPO:</b> VENTA EN MOSTRADOR</div>
+        <hr>
+        <div style="font-weight: bold; margin-bottom: 4px;">DESCRIPCIÓN <span style="float:right;">SUBTOTAL</span></div>
+        ${itemsHtml}
+        <hr>
+        <div style="font-size: 1.05rem; font-weight: bold;">TOTAL: <span style="float:right; color: #059669;">${fmtMoney(pedido.total)}</span></div>
+        <div>MÉTODO PAGO: <span style="float:right;">${pedido.metodoPago}</span></div>
+        ${pedido.metodoPago === 'EFECTIVO' ? `
+            <div>PAGA CON: <span style="float:right;">${fmtMoney(cambioInfo.pagaCon)}</span></div>
+            <div style="font-weight: bold;">DEVUELTA: <span style="float:right; color: #059669;">${fmtMoney(cambioInfo.devuelta)}</span></div>
+        ` : ''}
+        ${pedido.puntosGanados > 0 ? `
+            <hr>
+            <div style="text-align: center; font-weight: bold; color: #D97706;">⭐ +${pedido.puntosGanados} GraniPoints acumulados</div>
+        ` : ''}
+        <hr>
+        <div style="text-align: center; font-size: 0.8rem; margin-top: 6px;">¡Gracias por refrescar tu día! 🥤❄️</div>
+    `;
+}
+
+function cerrarModalPosYReiniciar() {
+    const modal = document.getElementById('modal-pos-exito-recibo');
+    if (modal) modal.style.display = 'none';
+    limpiarTicketPos();
+}
+
+function imprimirReciboPosActual() {
+    const pedido = AdminState.posUltimoPedido;
+    if (!pedido) return;
+
+    const fechaStr = new Date(pedido.fechaCreacion || Date.now()).toLocaleString('es-CO');
+    const cambioInfo = AdminState.posUltimoCambio || { pagaCon: pedido.total, devuelta: 0 };
+
+    let itemsRows = '';
+    (pedido.items || []).forEach(it => {
+        const sub = it.precioUnitario * it.cantidad;
+        itemsRows += `<tr><td>${it.cantidad}x ${it.granizadoNombre} (${it.tamano})</td><td style="text-align:right;">${fmtMoney(sub)}</td></tr>`;
+    });
+
+    const printWin = window.open('', '_blank', 'width=380,height=600');
+    if (!printWin) {
+        alert('Por favor habilita las ventanas emergentes para imprimir la tirilla');
+        return;
+    }
+
+    printWin.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>Ticket ${pedido.codigoPedido}</title>
+            <style>
+                @page { size: 58mm auto; margin: 4mm; }
+                body { font-family: 'Courier New', Courier, monospace; font-size: 11px; margin: 0; padding: 4px; color: #000; line-height: 1.3; }
+                .center { text-align: center; }
+                .bold { font-weight: bold; }
+                hr { border: none; border-top: 1px dashed #000; margin: 6px 0; }
+                table { width: 100%; border-collapse: collapse; font-size: 11px; }
+            </style>
+        </head>
+        <body onload="window.print(); window.close();">
+            <div class="center bold" style="font-size: 14px;">GRANIFRESH</div>
+            <div class="center">100% Fruta Natural</div>
+            <hr>
+            <div><b>Ticket:</b> ${pedido.codigoPedido}</div>
+            <div><b>Fecha:</b> ${fechaStr}</div>
+            <div><b>Cliente:</b> ${pedido.clienteNombre}</div>
+            <hr>
+            <table>
+                <thead>
+                    <tr><th style="text-align:left;">Cant / Prod</th><th style="text-align:right;">Total</th></tr>
+                </thead>
+                <tbody>
+                    ${itemsRows}
+                </tbody>
+            </table>
+            <hr>
+            <div style="font-size: 13px;" class="bold">TOTAL: <span style="float:right;">${fmtMoney(pedido.total)}</span></div>
+            <div>Pago: <span style="float:right;">${pedido.metodoPago}</span></div>
+            ${pedido.metodoPago === 'EFECTIVO' ? `
+                <div>Paga con: <span style="float:right;">${fmtMoney(cambioInfo.pagaCon)}</span></div>
+                <div class="bold">Devuelta: <span style="float:right;">${fmtMoney(cambioInfo.devuelta)}</span></div>
+            ` : ''}
+            ${pedido.puntosGanados > 0 ? `
+                <hr>
+                <div class="center bold">+${pedido.puntosGanados} GraniPoints Ganados</div>
+            ` : ''}
+            <hr>
+            <div class="center">¡Gracias por tu compra!</div>
+        </body>
+        </html>
+    `);
+    printWin.document.close();
+}
+
+function enviarReciboWhatsAppPosActual() {
+    const pedido = AdminState.posUltimoPedido;
+    if (!pedido) return;
+
+    let tel = pedido.clienteTelefono || '';
+    if (!tel || tel.trim() === '') {
+        tel = prompt('Ingresa el número de WhatsApp del cliente (Ej: 3001234567):');
+        if (!tel) return;
+    }
+
+    const telLimpio = tel.replace(/\D/g, '');
+    const telWp = telLimpio.startsWith('57') ? telLimpio : ('57' + telLimpio);
+
+    let texto = `*🧾 TICKET DE COMPRA GRANIFRESH*\n`;
+    texto += `*Código:* ${pedido.codigoPedido}\n`;
+    texto += `*Fecha:* ${new Date(pedido.fechaCreacion || Date.now()).toLocaleString('es-CO')}\n`;
+    texto += `*Cliente:* ${pedido.clienteNombre}\n`;
+    texto += `--------------------------------\n`;
+    (pedido.items || []).forEach(it => {
+        texto += `• ${it.cantidad}x ${it.granizadoNombre} (${it.tamano}) - ${fmtMoney(it.precioUnitario * it.cantidad)}\n`;
+    });
+    texto += `--------------------------------\n`;
+    texto += `*TOTAL PAGADO:* ${fmtMoney(pedido.total)}\n`;
+    texto += `*Método de Pago:* ${pedido.metodoPago}\n`;
+    if (pedido.puntosGanados > 0) {
+        texto += `⭐ *Puntos Ganados:* +${pedido.puntosGanados} GraniPoints\n`;
+    }
+    texto += `\n_¡Gracias por refrescar tu día con nosotros!_ 🥤✨`;
+
+    const url = `https://wa.me/${telWp}?text=${encodeURIComponent(texto)}`;
+    window.open(url, '_blank');
+}
+
+function renderizarHistorialVentasPos() {
+    const tbody = document.getElementById('pos-ventas-hoy-tbody');
+    if (!tbody) return;
+
+    const hoy = new Date().toDateString();
+    const ventasHoy = (AdminState.pedidos || []).filter(p => {
+        const esLocal = p.tipoEntrega === 'PRESENCIAL' || p.tipoEntrega === 'LOCAL';
+        if (!esLocal) return false;
+        if (!p.fechaCreacion) return false;
+        const fechaP = new Date(p.fechaCreacion).toDateString();
+        return fechaP === hoy && p.estado !== 'CANCELADO';
+    });
+
+    // Actualizar badge contadores de la cabecera POS
+    const elCount = document.getElementById('pos-stat-pedidos-count');
+    const elTotal = document.getElementById('pos-stat-total-hoy');
+    const sumaTotal = ventasHoy.reduce((s, p) => s + (p.total || 0), 0);
+    if (elCount) elCount.textContent = ventasHoy.length;
+    if (elTotal) elTotal.textContent = fmtMoney(sumaTotal);
+
+    if (ventasHoy.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="7" style="text-align: center; padding: 24px; color: var(--mut);">
+                    🏪 Aún no hay ventas registradas en mostrador el día de hoy.
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    tbody.innerHTML = ventasHoy.map(p => {
+        const horaStr = new Date(p.fechaCreacion).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+        const itemsResumen = (p.items || []).map(it => `${it.cantidad}x ${it.granizadoNombre} (${it.tamano})`).join(', ');
+
+        return `
+            <tr>
+                <td><b>${horaStr}</b></td>
+                <td><span style="color: #4ade80; font-weight: 800;">${p.codigoPedido}</span></td>
+                <td>${p.clienteNombre || 'Cliente Mostrador'}</td>
+                <td style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${itemsResumen}">${itemsResumen}</td>
+                <td><span class="admin-badge-estado" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #FFF;">${p.metodoPago}</span></td>
+                <td><b style="color: #34D399;">${fmtMoney(p.total)}</b></td>
+                <td>
+                    <div style="display: flex; gap: 6px;">
+                        <button type="button" class="btn-action-small btn-action-adjust" onclick="reimprimirTicketPos('${p.id}')" title="Reimprimir tirilla">🖨️</button>
+                        <button type="button" class="btn-action-small btn-action-historial" onclick="compartirWhatsappPos('${p.id}')" title="Enviar recibo WhatsApp">📲</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+window.reimprimirTicketPos = function(pedidoId) {
+    const pedido = (AdminState.pedidos || []).find(p => p.id === pedidoId);
+    if (!pedido) return;
+    AdminState.posUltimoPedido = pedido;
+    AdminState.posUltimoCambio = { pagaCon: pedido.total, devuelta: 0 };
+    imprimirReciboPosActual();
+};
+
+window.compartirWhatsappPos = function(pedidoId) {
+    const pedido = (AdminState.pedidos || []).find(p => p.id === pedidoId);
+    if (!pedido) return;
+    AdminState.posUltimoPedido = pedido;
+    enviarReciboWhatsAppPosActual();
+};
+
+function abrirModalArqueoCaja() {
+    const hoy = new Date().toDateString();
+    const ventasHoy = (AdminState.pedidos || []).filter(p => {
+        const esLocal = p.tipoEntrega === 'PRESENCIAL' || p.tipoEntrega === 'LOCAL';
+        if (!esLocal) return false;
+        if (!p.fechaCreacion) return false;
+        return new Date(p.fechaCreacion).toDateString() === hoy && p.estado !== 'CANCELADO';
+    });
+
+    let efectivo = 0;
+    let digital = 0;
+    let totalVasos = 0;
+
+    ventasHoy.forEach(p => {
+        const metodo = (p.metodoPago || 'EFECTIVO').toUpperCase();
+        if (metodo.includes('EFECTIVO')) {
+            efectivo += p.total;
+        } else {
+            digital += p.total;
+        }
+        (p.items || []).forEach(it => {
+            totalVasos += (it.cantidad || 1);
+        });
+    });
+
+    const totalVentas = efectivo + digital;
+
+    const elEf = document.getElementById('pos-arq-efectivo-val');
+    const elDig = document.getElementById('pos-arq-digital-val');
+    const elTot = document.getElementById('pos-arq-total-ventas');
+    const elPed = document.getElementById('pos-arq-total-pedidos');
+    const elVas = document.getElementById('pos-arq-total-vasos');
+
+    if (elEf) elEf.textContent = fmtMoney(efectivo);
+    if (elDig) elDig.textContent = fmtMoney(digital);
+    if (elTot) elTot.textContent = fmtMoney(totalVentas);
+    if (elPed) elPed.textContent = `${ventasHoy.length} órdenes`;
+    if (elVas) elVas.textContent = `${totalVasos} unidades`;
+
+    const modal = document.getElementById('modal-pos-arqueo-caja');
+    if (modal) modal.style.display = 'flex';
+}
+
+function imprimirReporteArqueo() {
+    const elEf = document.getElementById('pos-arq-efectivo-val')?.textContent || '$0';
+    const elDig = document.getElementById('pos-arq-digital-val')?.textContent || '$0';
+    const elTot = document.getElementById('pos-arq-total-ventas')?.textContent || '$0';
+    const elPed = document.getElementById('pos-arq-total-pedidos')?.textContent || '0';
+    const elVas = document.getElementById('pos-arq-total-vasos')?.textContent || '0';
+
+    const fechaStr = new Date().toLocaleString('es-CO');
+
+    const printWin = window.open('', '_blank', 'width=380,height=600');
+    if (!printWin) {
+        alert('Por favor habilita las ventanas emergentes para imprimir');
+        return;
+    }
+
+    printWin.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>Cierre de Caja Mostrador</title>
+            <style>
+                @page { size: 58mm auto; margin: 4mm; }
+                body { font-family: 'Courier New', Courier, monospace; font-size: 11px; margin: 0; padding: 4px; color: #000; line-height: 1.3; }
+                .center { text-align: center; }
+                .bold { font-weight: bold; }
+                hr { border: none; border-top: 1px dashed #000; margin: 6px 0; }
+            </style>
+        </head>
+        <body onload="window.print(); window.close();">
+            <div class="center bold" style="font-size: 13px;">GRANIFRESH</div>
+            <div class="center">ARQUEO / CIERRE DE CAJA</div>
+            <hr>
+            <div><b>Fecha:</b> ${fechaStr}</div>
+            <div><b>Cajero:</b> Admin Principal</div>
+            <div><b>Canal:</b> Mostrador / Local</div>
+            <hr>
+            <div class="bold">DINERO EN CAJA:</div>
+            <div>• Efectivo Físico: <span style="float:right;">${elEf}</span></div>
+            <div>• Canales Digitales: <span style="float:right;">${elDig}</span></div>
+            <hr>
+            <div class="bold" style="font-size: 13px;">TOTAL VENTAS: <span style="float:right;">${elTot}</span></div>
+            <hr>
+            <div>Ventas Totales: <span style="float:right;">${elPed}</span></div>
+            <div>Vasos Despachados: <span style="float:right;">${elVas}</span></div>
+            <hr>
+            <br><br>
+            <div class="center">______________________</div>
+            <div class="center">Firma Responsable</div>
+        </body>
+        </html>
+    `);
+    printWin.document.close();
+}
+
+// Tecla Enter rápida para POS
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+        const modalExito = document.getElementById('modal-pos-exito-recibo');
+        if (modalExito && modalExito.style.display === 'flex') {
+            cerrarModalPosYReiniciar();
+            return;
+        }
+
+        // Si estamos en la pestaña POS y el ticket tiene items y no hay modales abiertos
+        if (AdminState.pestañaActiva === 'pos') {
+            const items = AdminState.posTicket?.items || [];
+            if (items.length > 0 && !document.querySelector('.modal-overlay[style*="display: flex"]')) {
+                // Si el foco está en un input normal, no disparar a menos que sea el de cliente o paga con
+                const activeEl = document.activeElement;
+                if (!activeEl || activeEl.id === 'pos-paga-con-input' || activeEl.id === 'pos-input-cliente-tel') {
+                    procesarCobroPos();
+                }
+            }
+        }
+    }
+});
+
+// Exportaciones globales para HTML
+window.cargarPosAdmin = cargarPosAdmin;
+window.renderizarCategoriasPos = renderizarCategoriasPos;
+window.filtrarCategoriaPos = filtrarCategoriaPos;
+window.filtrarCatalogoPos = filtrarCatalogoPos;
+window.renderizarCatalogoPos = renderizarCatalogoPos;
+window.agregarItemPos = agregarItemPos;
+window.modificarCantidadPos = modificarCantidadPos;
+window.eliminarItemPos = eliminarItemPos;
+window.limpiarTicketPos = limpiarTicketPos;
+window.renderizarTicketPos = renderizarTicketPos;
+window.seleccionarMetodoPagoPos = seleccionarMetodoPagoPos;
+window.aplicarBilletePos = aplicarBilletePos;
+window.calcularCambioPos = calcularCambioPos;
+window.buscarClientePosEnVivo = buscarClientePosEnVivo;
+window.procesarCobroPos = procesarCobroPos;
+window.cerrarModalPosYReiniciar = cerrarModalPosYReiniciar;
+window.imprimirReciboPosActual = imprimirReciboPosActual;
+window.enviarReciboWhatsAppPosActual = enviarReciboWhatsAppPosActual;
+window.abrirModalArqueoCaja = abrirModalArqueoCaja;
+window.imprimirReporteArqueo = imprimirReporteArqueo;
