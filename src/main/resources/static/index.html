@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700;800&family=Outfit:wght@400;600;700;800;900&display=swap">
-    <link rel="stylesheet" href="/css/granizados.css?v=23.0">
+    <link rel="stylesheet" href="/css/granizados.css?v=27.0">
     <!-- Leaflet Map CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
@@ -1564,16 +1564,21 @@
                             <p class="admin-pane-subtitle">Despacho presencial en segundos. Toca el tamaño del granizado para agregarlo al ticket y cobrar.</p>
                         </div>
                         <div class="pos-quick-stats-badge">
-                            <div class="pos-stat-pill">
-                                <span class="pos-stat-lbl">Ventas Hoy:</span>
-                                <strong id="pos-stat-pedidos-count">0</strong>
+                            <div class="pos-stat-pill pos-stat-pill-efectivo" title="Total recaudado en efectivo hoy en mostrador">
+                                <span class="pos-stat-lbl">💵 Efectivo:</span>
+                                <strong id="pos-stat-efectivo-hoy">$0</strong>
                             </div>
-                            <div class="pos-stat-pill pos-stat-pill-cash">
-                                <span class="pos-stat-lbl">Recaudado Hoy:</span>
+                            <div class="pos-stat-pill pos-stat-pill-transf" title="Total recaudado en transferencias hoy en mostrador">
+                                <span class="pos-stat-lbl">📲 Transf:</span>
+                                <strong id="pos-stat-transferencias-hoy">$0</strong>
+                            </div>
+                            <div class="pos-stat-pill pos-stat-pill-cash" title="Total global de ventas locales hoy">
+                                <span class="pos-stat-lbl">🧾 Total Hoy:</span>
                                 <strong id="pos-stat-total-hoy">$0</strong>
+                                <small id="pos-stat-pedidos-count" style="margin-left:3px; opacity:0.85;">(0)</small>
                             </div>
                             <button type="button" class="btn-pos-arqueo-trigger" onclick="abrirModalArqueoCaja()">
-                                🔒 Arqueo / Cierre
+                                🔒 Arqueo
                             </button>
                         </div>
                     </div>
@@ -1632,28 +1637,57 @@
                                     </div>
                                 </div>
 
+                                <!-- CONTROL DE MÉTODO DE PAGO (EFECTIVO VS TRANSFERENCIA) -->
+                                <div class="pos-payment-mode-box">
+                                    <div class="pos-pay-mode-head">
+                                        <span class="pos-box-label">Método de Pago:</span>
+                                        <span class="pos-selected-method-tag" id="pos-selected-method-tag">💵 EFECTIVO</span>
+                                    </div>
+                                    <div class="pos-payment-toggle-grid">
+                                        <button type="button" class="pos-pay-toggle-btn active" id="btn-pay-efectivo" onclick="seleccionarMetodoPagoPos('EFECTIVO')">
+                                            <span class="pay-icon">💵</span>
+                                            <span class="pay-label">Efectivo</span>
+                                        </button>
+                                        <button type="button" class="pos-pay-toggle-btn" id="btn-pay-transferencia" onclick="seleccionarMetodoPagoPos('TRANSFERENCIA')">
+                                            <span class="pay-icon">📲</span>
+                                            <span class="pay-label">Transferencia</span>
+                                        </button>
+                                    </div>
+                                    <!-- Control en vivo de caja del local -->
+                                    <div class="pos-live-totals-row">
+                                        <div class="pos-live-kpi">
+                                            <span>💵 Efectivo Hoy:</span>
+                                            <b id="pos-live-total-efectivo">$0</b>
+                                        </div>
+                                        <div class="pos-live-kpi">
+                                            <span>📲 Transf Hoy:</span>
+                                            <b id="pos-live-total-transferencia">$0</b>
+                                        </div>
+                                    </div>
+                                </div>
+
                                 <!-- SECCIÓN CLIENTE & PUNTOS (VENTA LOCAL) -->
                                 <div class="pos-customer-loyalty-section">
                                     <div class="pos-section-subhead">
                                         <span class="pos-subhead-icon">👤</span>
-                                        <span>Datos del Cliente &amp; Fidelización</span>
+                                        <span>Cliente &amp; Puntos (Opcional)</span>
                                     </div>
 
-                                    <div class="pos-client-inputs-grid">
+                                    <div class="pos-client-inputs-wrap">
                                         <div class="pos-field-group">
-                                            <label for="pos-input-cliente-nombre">Nombre del Cliente:</label>
-                                            <input type="text" id="pos-input-cliente-nombre" placeholder="Nombre completo" oninput="actualizarClientePos()">
+                                            <label for="pos-input-cliente-nombre">Nombre del Cliente (Opcional):</label>
+                                            <input type="text" id="pos-input-cliente-nombre" placeholder="Nombre (Ej: Cliente Mostrador)" oninput="actualizarClientePos()">
                                         </div>
                                         <div class="pos-field-group">
-                                            <label for="pos-input-cliente-tel">Celular / WhatsApp:</label>
-                                            <input type="tel" id="pos-input-cliente-tel" placeholder="Buscar por número..." oninput="buscarClientePosEnVivo()">
+                                            <label for="pos-input-cliente-tel">Celular / WhatsApp (Opcional):</label>
+                                            <input type="tel" id="pos-input-cliente-tel" placeholder="Número para buscar o registrar..." oninput="buscarClientePosEnVivo()">
                                         </div>
                                     </div>
 
                                     <!-- Tarjeta de Estado del Cliente (Registrado vs No Registrado) -->
                                     <div id="pos-client-status-card" class="pos-client-status-card" style="display:none;"></div>
 
-                                    <!-- Bloque para registrar al cliente en el Club si no está registrado -->
+                                    <!-- Bloque opcional para registrar cliente si desea unirse al Club -->
                                     <div id="pos-quick-register-box" class="pos-quick-register-box" style="display:none;">
                                         <div class="pos-reg-header">
                                             <span class="pos-reg-title">✨ Registrar en Club GraniPoints</span>
@@ -1665,9 +1699,14 @@
                                                 <input type="password" id="pos-input-cliente-pass" placeholder="Crear contraseña (mínimo 4 caracteres)">
                                                 <button type="button" class="btn-toggle-pos-pass" onclick="togglePasswordVisibilidad('pos-input-cliente-pass', this)" title="Ver contraseña">👁️</button>
                                             </div>
-                                            <button type="button" class="btn-pos-register-client" id="btn-pos-register-client" onclick="registrarClienteDesdePos()">
-                                                ⭐ Registrar Cliente
-                                            </button>
+                                            <div style="display:flex; gap:6px; width:100%;">
+                                                <button type="button" class="btn-pos-register-client" id="btn-pos-register-client" onclick="registrarClienteDesdePos()" style="flex:1;">
+                                                    ⭐ Registrar Cliente
+                                                </button>
+                                                <button type="button" class="btn-pos-cancel-reg" onclick="toggleCajaRegistroPos(false)">
+                                                    ✕ Omitir
+                                                </button>
+                                            </div>
                                         </div>
                                     </div>
 
@@ -1678,7 +1717,7 @@
                                             <span class="pos-pts-preview" id="pos-pts-preview-label">10 pts</span>
                                         </div>
                                         <div class="pos-manual-pts-row">
-                                            <input type="number" id="pos-input-puntos-manuales" min="0" value="10" placeholder="Pts a sumar" oninput="actualizarPuntosManualesPos()">
+                                            <input type="number" id="pos-input-puntos-manuales" min="0" value="10" placeholder="Pts" oninput="actualizarPuntosManualesPos()">
                                             <div class="pos-pts-chips">
                                                 <button type="button" class="pos-chip-pts" onclick="asignarPuntosManualesPos(10)">+10</button>
                                                 <button type="button" class="pos-chip-pts" onclick="asignarPuntosManualesPos(25)">+25</button>
@@ -4237,8 +4276,8 @@
     </div>
 
     <!-- Scripts de la aplicación -->
-    <script src="/js/granizados.js?v=25.0"></script>
-    <script src="/js/admin.js?v=25.0"></script>
+    <script src="/js/granizados.js?v=27.0"></script>
+    <script src="/js/admin.js?v=27.0"></script>
 </body>
 
 </html>

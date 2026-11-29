@@ -5116,7 +5116,7 @@ function eliminarItemPos(index) {
 function limpiarTicketPos() {
     AdminState.posTicket = {
         items: [],
-        metodoPago: 'VENTA_LOCAL',
+        metodoPago: 'EFECTIVO',
         clienteTel: '',
         clienteNombre: 'Cliente Mostrador',
         puntosGanados: 10
@@ -5144,6 +5144,7 @@ function limpiarTicketPos() {
     const manualBox = document.getElementById('pos-manual-points-box');
     if (manualBox) manualBox.style.display = 'none';
 
+    seleccionarMetodoPagoPos('EFECTIVO');
     renderizarTicketPos();
 }
 
@@ -5205,7 +5206,41 @@ function renderizarTicketPos() {
 
 function seleccionarMetodoPagoPos(metodo) {
     if (!AdminState.posTicket) AdminState.posTicket = { items: [] };
-    AdminState.posTicket.metodoPago = metodo || 'VENTA_LOCAL';
+    const m = (metodo || 'EFECTIVO').toUpperCase();
+    AdminState.posTicket.metodoPago = m;
+
+    const btnEf = document.getElementById('btn-pay-efectivo');
+    const btnTr = document.getElementById('btn-pay-transferencia');
+    const tag = document.getElementById('pos-selected-method-tag');
+
+    if (btnEf) btnEf.classList.toggle('active', m === 'EFECTIVO');
+    if (btnTr) btnTr.classList.toggle('active', m === 'TRANSFERENCIA');
+
+    if (tag) {
+        if (m === 'TRANSFERENCIA') {
+            tag.textContent = '📲 TRANSFERENCIA';
+            tag.style.color = '#60EFFF';
+            tag.style.borderColor = 'rgba(96, 239, 255, 0.4)';
+            tag.style.background = 'rgba(96, 239, 255, 0.12)';
+        } else {
+            tag.textContent = '💵 EFECTIVO';
+            tag.style.color = '#00FF87';
+            tag.style.borderColor = 'rgba(0, 255, 135, 0.35)';
+            tag.style.background = 'rgba(0, 255, 135, 0.12)';
+        }
+    }
+}
+
+function toggleCajaRegistroPos(forceState) {
+    const regBox = document.getElementById('pos-quick-register-box');
+    if (!regBox) return;
+    const isCurrentlyOpen = regBox.style.display === 'flex';
+    const shouldOpen = (typeof forceState === 'boolean') ? forceState : !isCurrentlyOpen;
+    regBox.style.display = shouldOpen ? 'flex' : 'none';
+    if (shouldOpen) {
+        const pass = document.getElementById('pos-input-cliente-pass');
+        if (pass) pass.focus();
+    }
 }
 
 function aplicarBilletePos(valor) {}
@@ -5243,7 +5278,7 @@ function buscarClientePosEnVivo() {
             statusCard.style.display = 'flex';
             statusCard.className = 'pos-client-status-card registered';
             statusCard.innerHTML = `
-                <div><span>✅ Cliente Registrado: <b>${cl.nombre}</b></span></div>
+                <div><span>✅ Cliente Registrado: <b>${escapeHtmlAdmin(cl.nombre)}</b></span></div>
                 <span class="pos-cust-granipoints-pill">⭐ ${cl.granipoints || 0} pts</span>
             `;
 
@@ -5257,15 +5292,18 @@ function buscarClientePosEnVivo() {
             statusCard.style.display = 'flex';
             statusCard.className = 'pos-client-status-card not-registered';
             statusCard.innerHTML = `
-                <div><span>📱 Tel: <b>${tel}</b></span></div>
-                <span style="font-size:0.75rem; font-weight:700;">No registrado en Club</span>
+                <div style="display:flex; flex-direction:column; gap:2px;">
+                    <span>📱 Tel: <b>${tel}</b></span>
+                    <small style="color:#94A3B8;">No registrado en Club</small>
+                </div>
+                <button type="button" class="btn-toggle-reg-box" onclick="toggleCajaRegistroPos(true)">
+                    ✨ ¿Registrar en Club?
+                </button>
             `;
 
-            if (regBox) {
-                regBox.style.display = 'flex';
-                const welcomePts = AdminState.configJuegos?.puntosBienvenidaRegistro || 50;
-                const welcomeBadge = document.getElementById('pos-badge-welcome-pts');
-                if (welcomeBadge) welcomeBadge.textContent = `+${welcomePts} pts bienvenida`;
+            // Registro NO obligatorio: no se abre a la fuerza
+            if (regBox && regBox.style.display !== 'flex') {
+                regBox.style.display = 'none';
             }
             if (manualBox) manualBox.style.display = 'none';
         }
@@ -5383,10 +5421,12 @@ async function procesarCobroPos() {
     const clienteTelefono = (inputTel?.value || ticket.clienteTel || '').trim();
     const puntosGanados = Number(inputPts?.value || ticket.puntosGanados || 0);
 
+    const mPagoSeleccionado = AdminState.posTicket.metodoPago || 'EFECTIVO';
+
     const payload = {
         clienteNombre: clienteNombre,
         clienteTelefono: clienteTelefono,
-        metodoPago: 'VENTA_LOCAL',
+        metodoPago: mPagoSeleccionado,
         tipoEntrega: 'PRESENCIAL',
         puntosGanados: puntosGanados,
         items: ticket.items.map(it => ({
@@ -5617,12 +5657,37 @@ function renderizarHistorialVentasPos() {
         return fechaP === hoy && p.estado !== 'CANCELADO';
     });
 
-    // Actualizar badge contadores de la cabecera POS
+    let totalEfectivo = 0;
+    let totalTransferencia = 0;
+    let sumaTotal = 0;
+
+    ventasHoy.forEach(p => {
+        const m = (p.metodoPago || 'EFECTIVO').toUpperCase();
+        const tot = Number(p.total) || 0;
+        sumaTotal += tot;
+        if (m.includes('TRANSFERENCIA') || m.includes('NEQUI') || m.includes('TARJETA') || m.includes('QR') || m.includes('BANCOLOMBIA')) {
+            totalTransferencia += tot;
+        } else {
+            totalEfectivo += tot;
+        }
+    });
+
+    // Actualizar badges contadores de la cabecera POS
     const elCount = document.getElementById('pos-stat-pedidos-count');
     const elTotal = document.getElementById('pos-stat-total-hoy');
-    const sumaTotal = ventasHoy.reduce((s, p) => s + (p.total || 0), 0);
-    if (elCount) elCount.textContent = ventasHoy.length;
+    const elEfectivo = document.getElementById('pos-stat-efectivo-hoy');
+    const elTransf = document.getElementById('pos-stat-transferencias-hoy');
+
+    if (elCount) elCount.textContent = `(${ventasHoy.length})`;
     if (elTotal) elTotal.textContent = fmtMoney(sumaTotal);
+    if (elEfectivo) elEfectivo.textContent = fmtMoney(totalEfectivo);
+    if (elTransf) elTransf.textContent = fmtMoney(totalTransferencia);
+
+    // Actualizar control en vivo dentro de la tarjeta de venta POS
+    const elLiveEf = document.getElementById('pos-live-total-efectivo');
+    const elLiveTr = document.getElementById('pos-live-total-transferencia');
+    if (elLiveEf) elLiveEf.textContent = fmtMoney(totalEfectivo);
+    if (elLiveTr) elLiveTr.textContent = fmtMoney(totalTransferencia);
 
     if (ventasHoy.length === 0) {
         tbody.innerHTML = `
@@ -5650,8 +5715,8 @@ function renderizarHistorialVentasPos() {
         // Badge formal de Método de Pago
         let pagoBadge = '';
         const mPago = (p.metodoPago || 'EFECTIVO').toUpperCase();
-        if (mPago.includes('NEQUI')) {
-            pagoBadge = `<span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(236,72,153,0.14); border: 1px solid rgba(236,72,153,0.38); color: #F472B6; font-size: 0.76rem; font-weight: 800; padding: 3px 10px; border-radius: 99px; letter-spacing: 0.3px;">📱 NEQUI</span>`;
+        if (mPago.includes('TRANSFERENCIA') || mPago.includes('NEQUI') || mPago.includes('TARJETA') || mPago.includes('QR') || mPago.includes('BANCOLOMBIA')) {
+            pagoBadge = `<span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(96,239,255,0.14); border: 1px solid rgba(96,239,255,0.38); color: #60EFFF; font-size: 0.76rem; font-weight: 800; padding: 3px 10px; border-radius: 99px; letter-spacing: 0.3px;">📲 TRANSFERENCIA</span>`;
         } else if (mPago.includes('PUNTOS')) {
             pagoBadge = `<span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(255,183,3,0.14); border: 1px solid rgba(255,183,3,0.38); color: #FFB703; font-size: 0.76rem; font-weight: 800; padding: 3px 10px; border-radius: 99px; letter-spacing: 0.3px;">🎁 PUNTOS</span>`;
         } else {
@@ -5954,6 +6019,7 @@ window.eliminarItemPos = eliminarItemPos;
 window.limpiarTicketPos = limpiarTicketPos;
 window.renderizarTicketPos = renderizarTicketPos;
 window.seleccionarMetodoPagoPos = seleccionarMetodoPagoPos;
+window.toggleCajaRegistroPos = toggleCajaRegistroPos;
 window.aplicarBilletePos = aplicarBilletePos;
 window.calcularCambioPos = calcularCambioPos;
 window.actualizarClientePos = actualizarClientePos;
