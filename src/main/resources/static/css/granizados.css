@@ -8032,10 +8032,6 @@ nav.admin-horizontal-nav-bar {
   border-color: #00FF87;
   transform: translateY(-1px);
 }
-  left: 10px;
-  font-size: 0.9rem;
-  opacity: 0.7;
-}
 
 .pos-cust-input-wrap input {
   width: 100%;
