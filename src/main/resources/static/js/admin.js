@@ -556,7 +556,7 @@ function cambiarPestanaAdmin(tabName) {
     // Actualizar indicador visual de la sección activa en el Header Maestro
     const tabMeta = {
         dashboard: { icon: '📊', title: 'Dashboard General' },
-        pos: { icon: '🏪', title: 'Venta Local (POS)' },
+        pos: { icon: '🏪', title: 'Local' },
         pedidos: { icon: '🛵', title: 'Pedidos en Vivo' },
         catalogo: { icon: '🥤', title: 'Productos & Inventario' },
         servicios: { icon: '🎪', title: 'Servicios & Eventos' },
@@ -5239,7 +5239,22 @@ function toggleCajaRegistroPos(forceState) {
     regBox.style.display = shouldOpen ? 'flex' : 'none';
     if (shouldOpen) {
         const pass = document.getElementById('pos-input-cliente-pass');
-        if (pass) pass.focus();
+        if (pass) {
+            pass.type = 'text';
+            pass.focus();
+        }
+    }
+}
+
+function togglePasswordVisibilidad(inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    if (input.type === 'password') {
+        input.type = 'text';
+        if (btn) btn.textContent = '👁️';
+    } else {
+        input.type = 'password';
+        if (btn) btn.textContent = '🔒';
     }
 }
 
@@ -6020,6 +6035,7 @@ window.limpiarTicketPos = limpiarTicketPos;
 window.renderizarTicketPos = renderizarTicketPos;
 window.seleccionarMetodoPagoPos = seleccionarMetodoPagoPos;
 window.toggleCajaRegistroPos = toggleCajaRegistroPos;
+window.togglePasswordVisibilidad = togglePasswordVisibilidad;
 window.aplicarBilletePos = aplicarBilletePos;
 window.calcularCambioPos = calcularCambioPos;
 window.actualizarClientePos = actualizarClientePos;

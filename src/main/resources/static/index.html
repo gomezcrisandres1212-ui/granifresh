@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700;800&family=Outfit:wght@400;600;700;800;900&display=swap">
-    <link rel="stylesheet" href="/css/granizados.css?v=27.0">
+    <link rel="stylesheet" href="/css/granizados.css?v=28.0">
     <!-- Leaflet Map CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
@@ -1185,8 +1185,8 @@
                 </div>
 
                 <div class="admin-top-actions-right">
-                    <button type="button" class="btn-admin-quick-action btn-quick-pos" onclick="cambiarPestanaAdmin('pos')" title="Venta Rápida en Punto de Venta (POS)">
-                        <span>🏪</span> <span class="quick-btn-text">POS</span>
+                    <button type="button" class="btn-admin-quick-action btn-quick-pos" onclick="cambiarPestanaAdmin('pos')" title="Venta Rápida en Local">
+                        <span>🏪</span> <span class="quick-btn-text">Local</span>
                     </button>
                     <button type="button" class="btn-admin-quick-action btn-quick-pedidos" onclick="cambiarPestanaAdmin('pedidos')" title="Ver Pedidos en Vivo">
                         <span>🛵</span> <span class="quick-btn-text">Pedidos</span>
@@ -1237,11 +1237,11 @@
                             <div class="admin-drawer-item-left">
                                 <span class="admin-drawer-icon">🏪</span>
                                 <div class="admin-drawer-info">
-                                    <span class="admin-drawer-name" style="color: #4ade80; font-weight: 700;">Venta Local (POS)</span>
-                                    <small class="admin-drawer-desc">Caja registradora táctil</small>
+                                    <span class="admin-drawer-name" style="color: #4ade80; font-weight: 700;">Local</span>
+                                    <small class="admin-drawer-desc">Caja y ventas en mostrador</small>
                                 </div>
                             </div>
-                            <span class="admin-drawer-pos-tag">CAJA</span>
+                            <span class="admin-drawer-pos-tag">LOCAL</span>
                         </button>
 
                         <button type="button" class="admin-drawer-item" data-tab="pedidos" id="adm-nav-pedidos">
@@ -1404,9 +1404,9 @@
                             </div>
                         </div>
 
-                        <div class="kpi-card kpi-card-pos" style="border-color: rgba(34, 197, 94, 0.45); background: linear-gradient(135deg, rgba(6, 40, 22, 0.7) 0%, rgba(2, 20, 11, 0.9) 100%); cursor: pointer;" onclick="cambiarPestanaAdmin('pos')" title="Click para abrir el Punto de Venta">
+                        <div class="kpi-card kpi-card-pos" style="border-color: rgba(34, 197, 94, 0.45); background: linear-gradient(135deg, rgba(6, 40, 22, 0.7) 0%, rgba(2, 20, 11, 0.9) 100%); cursor: pointer;" onclick="cambiarPestanaAdmin('pos')" title="Click para abrir Local">
                             <div class="kpi-card-header">
-                                <span class="kpi-card-title" style="color: #4ade80;">Caja Mostrador (Hoy)</span>
+                                <span class="kpi-card-title" style="color: #4ade80;">Caja Local (Hoy)</span>
                                 <span class="kpi-card-icon">🏪</span>
                             </div>
                             <div class="kpi-card-value" id="kpi-pos-caja-hoy" style="color: #4ade80;">$0</div>
@@ -1560,8 +1560,8 @@
                     <!-- Cabecera POS con Arqueo Rápido -->
                     <div class="admin-header-bar pos-header-bar">
                         <div>
-                            <h2 class="admin-pane-title">🏪 Venta en Mostrador (Punto de Venta)</h2>
-                            <p class="admin-pane-subtitle">Despacho presencial en segundos. Toca el tamaño del granizado para agregarlo al ticket y cobrar.</p>
+                            <h2 class="admin-pane-title">🏪 Ventas en Local</h2>
+                            <p class="admin-pane-subtitle">Despacho presencial en tienda. Toca el tamaño del granizado para agregarlo al ticket y cobrar.</p>
                         </div>
                         <div class="pos-quick-stats-badge">
                             <div class="pos-stat-pill pos-stat-pill-efectivo" title="Total recaudado en efectivo hoy en mostrador">
@@ -1696,8 +1696,8 @@
                                         <p class="pos-reg-desc">Crea una cuenta con su número y contraseña para que pueda ganar premios y canjear granizados.</p>
                                         <div class="pos-reg-inputs">
                                             <div class="pos-reg-pass-wrap">
-                                                <input type="password" id="pos-input-cliente-pass" placeholder="Crear contraseña (mínimo 4 caracteres)">
-                                                <button type="button" class="btn-toggle-pos-pass" onclick="togglePasswordVisibilidad('pos-input-cliente-pass', this)" title="Ver contraseña">👁️</button>
+                                                <input type="text" id="pos-input-cliente-pass" placeholder="Escribir contraseña (visible)">
+                                                <button type="button" class="btn-toggle-pos-pass" onclick="togglePasswordVisibilidad('pos-input-cliente-pass', this)" title="Alternar visibilidad de contraseña">👁️</button>
                                             </div>
                                             <div style="display:flex; gap:6px; width:100%;">
                                                 <button type="button" class="btn-pos-register-client" id="btn-pos-register-client" onclick="registrarClienteDesdePos()" style="flex:1;">
@@ -4276,8 +4276,8 @@
     </div>
 
     <!-- Scripts de la aplicación -->
-    <script src="/js/granizados.js?v=27.0"></script>
-    <script src="/js/admin.js?v=27.0"></script>
+    <script src="/js/granizados.js?v=28.0"></script>
+    <script src="/js/admin.js?v=28.0"></script>
 </body>
 
 </html>
