@@ -44,16 +44,10 @@ public class PublicCatalogoController {
     @GetMapping("/catalogo")
     public ResponseEntity<Map<String, Object>> obtenerCatalogoCompleto() {
         Map<String, Object> respuesta = new HashMap<>();
-        List<Granizado> granizados = granizadoRepository.findAll().stream()
-                .filter(Granizado::isActivo)
-                .sorted((a, b) -> Integer.compare(a.getOrden(), b.getOrden()))
-                .toList();
+        List<Granizado> granizados = granizadoRepository.findByActivoTrueOrderByOrdenAsc();
         respuesta.put("granizados", granizados);
         try {
-            List<Categoria> cats = categoriaRepository.findAll().stream()
-                    .filter(Categoria::isActivo)
-                    .sorted((a, b) -> Integer.compare(a.getOrden(), b.getOrden()))
-                    .toList();
+            List<Categoria> cats = categoriaRepository.findByActivoTrueOrderByOrdenAsc();
             respuesta.put("categorias", cats);
         } catch (Exception e) {
             respuesta.put("categorias", List.of());
@@ -90,11 +84,7 @@ public class PublicCatalogoController {
 
     @GetMapping("/premios")
     public ResponseEntity<List<Granizado>> listarPremios() {
-        List<Granizado> premios = granizadoRepository.findAll().stream()
-                .filter(g -> g.isActivo() && g.isEsPremio())
-                .sorted((a, b) -> Integer.compare(a.getPuntosCanje(), b.getPuntosCanje()))
-                .toList();
-        return ResponseEntity.ok(premios);
+        return ResponseEntity.ok(granizadoRepository.findByActivoTrueAndEsPremioTrueOrderByPuntosCanjeAsc());
     }
 
     @GetMapping("/toppings")

@@ -1,7 +1,10 @@
 package com.granizados.app.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.granizados.app.controller.AdminConfigController;
 import com.granizados.app.model.*;
 import com.granizados.app.repository.*;
+import com.granizados.app.service.CloudinaryService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,7 +38,8 @@ public class DataInitializer {
             ConfiguracionNegocioRepository configRepo,
             PedidoRepository pedidoRepo,
             ServicioRepository servicioRepo,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            CloudinaryService cloudinaryService) {
 
         return args -> {
             log.info("--- INICIALIZANDO DATOS FROST GLACIAL (100% FRUTA NATURAL) ---");
@@ -47,7 +51,7 @@ public class DataInitializer {
                 log.info("-> Administrador creado: 'admin' con clave inicial.");
             }
 
-            // 2. Configuración de Negocio Inicial (SOLO SI NO EXISTE)
+            // 2. Configuración de Negocio Inicial (SOLO SI NO EXISTE) + Limpieza de claves Base64 huérfanas
             Optional<ConfiguracionNegocio> optConfig = configRepo.findFirstByOrderByIdAsc();
             if (optConfig.isEmpty()) {
                 ConfiguracionNegocio config = new ConfiguracionNegocio();
@@ -58,27 +62,64 @@ public class DataInitializer {
                 configRepo.save(config);
                 log.info("-> Configuración de negocio inicial creada.");
             } else {
-                log.info("-> Configuración de negocio existente detectada. Se respeta 100% sin modificaciones.");
+                ConfiguracionNegocio cfgExistente = optConfig.get();
+                String rawCal = cfgExistente.getHeroCalibracionesJson();
+                if (rawCal != null && (rawCal.contains("data:image/") || rawCal.length() > 10000)) {
+                    String limpio = AdminConfigController.sanitizarHeroCalibracionesJson(rawCal, new ObjectMapper());
+                    if (!limpio.equals(rawCal)) {
+                        cfgExistente.setHeroCalibracionesJson(limpio);
+                        configRepo.save(cfgExistente);
+                        log.info("-> Limpieza automática de heroCalibracionesJson completada ({} bytes -> {} bytes).",
+                                rawCal.length(), limpio.length());
+                    }
+                } else {
+                    log.info("-> Configuración de negocio existente detectada. Se respeta 100% sin modificaciones.");
+                }
             }
 
-            // 3. Purgar productos, pedidos y categorías de demostración para respetar 100% el inventario real del usuario
-            List<String> demoSabores = List.of(
-                    "Mango Biche Artesanal con Limón y Sal",
-                    "Maracuyá Silvestre Cítrico Dorado",
-                    "Fresa Campesina & Menta Glacial",
-                    "Lulo Valluno Refrescante con Hierbabuena",
-                    "Frutos Rojos Andinos (Fresa, Mora & Arándano)",
-                    "Limonada de Coco Caribeño & Lima",
-                    "Piña Golden Dulce con Maracuyá"
-            );
-            granizadoRepo.findAll().stream()
-                    .filter(g -> demoSabores.stream().anyMatch(d -> d.equalsIgnoreCase(g.getNombre())))
-                    .forEach(granizadoRepo::delete);
+            // 3. Mantenimiento ligero en segundo plano (NO bloquea el arranque del servidor ni la respuesta HTTP)
+            Thread bgCleanup = new Thread(() -> {
+                try {
+                    List<String> demoSabores = List.of(
+                            "Mango Biche Artesanal con Limón y Sal",
+                            "Maracuyá Silvestre Cítrico Dorado",
+                            "Fresa Campesina & Menta Glacial",
+                            "Lulo Valluno Refrescante con Hierbabuena",
+                            "Frutos Rojos Andinos (Fresa, Mora & Arándano)",
+                            "Limonada de Coco Caribeño & Lima",
+                            "Piña Golden Dulce con Maracuyá"
+                    );
+                    List<Granizado> todos = granizadoRepo.findAll();
+                    for (Granizado g : todos) {
+                        if (g.getNombre() != null && demoSabores.stream().anyMatch(d -> d.equalsIgnoreCase(g.getNombre()))) {
+                            granizadoRepo.delete(g);
+                            continue;
+                        }
+                        // Migrar automáticamente imágenes Base64 pesadas antiguas a Cloudinary (0 pérdida de datos)
+                        if (cloudinaryService.isConfigurado()
+                                && g.getImagenUrl() != null
+                                && g.getImagenUrl().startsWith("data:image/")) {
+                            try {
+                                String cdnUrl = cloudinaryService.subirBase64(g.getImagenUrl(), "granizados");
+                                g.setImagenUrl(cdnUrl);
+                                granizadoRepo.save(g);
+                                log.info("-> Imagen Base64 del granizado '{}' migrada a Cloudinary CDN.", g.getNombre());
+                            } catch (Exception exImg) {
+                                log.warn("-> No se pudo migrar imagen de '{}': {}", g.getNombre(), exImg.getMessage());
+                            }
+                        }
+                    }
 
-            List<String> demoPedidos = List.of("GRZ-10482", "GRZ-10483", "GRZ-10475");
-            for (String cod : demoPedidos) {
-                pedidoRepo.findByCodigoPedido(cod).ifPresent(pedidoRepo::delete);
-            }
+                    List<String> demoPedidos = List.of("GRZ-10482", "GRZ-10483", "GRZ-10475");
+                    for (String cod : demoPedidos) {
+                        pedidoRepo.findByCodigoPedido(cod).ifPresent(pedidoRepo::delete);
+                    }
+                } catch (Exception exBg) {
+                    log.warn("-> Mantenimiento en segundo plano finalizado con aviso: {}", exBg.getMessage());
+                }
+            }, "granifresh-bg-maintenance");
+            bgCleanup.setDaemon(true);
+            bgCleanup.start();
 
             if (!seedDemoData) {
                 log.info("-> Modo de demostración desactivado. Catálogo limpio listo para productos del usuario.");

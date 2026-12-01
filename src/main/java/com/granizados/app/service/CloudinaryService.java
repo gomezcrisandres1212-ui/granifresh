@@ -68,4 +68,27 @@ public class CloudinaryService {
         }
         return secureUrl.toString();
     }
+
+    public String subirBase64(String dataUri, String carpeta) throws IOException {
+        if (!configurado || cloudinary == null) {
+            throw new IllegalStateException("Cloudinary no está configurado.");
+        }
+        if (dataUri == null || !dataUri.startsWith("data:image/")) {
+            throw new IllegalArgumentException("Data URI de imagen inválido.");
+        }
+        String folderDestino = (carpeta != null && !carpeta.isBlank())
+                ? "granifresh/" + carpeta.trim()
+                : "granifresh/general";
+
+        Map<?, ?> params = ObjectUtils.asMap(
+                "folder", folderDestino,
+                "resource_type", "image"
+        );
+        Map<?, ?> uploadResult = cloudinary.uploader().upload(dataUri, params);
+        Object secureUrl = uploadResult.get("secure_url");
+        if (secureUrl == null) {
+            throw new IOException("Cloudinary no retornó URL segura.");
+        }
+        return secureUrl.toString();
+    }
 }

@@ -1,10 +1,13 @@
 package com.granizados.app.controller;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.granizados.app.model.ConfiguracionNegocio;
 import com.granizados.app.repository.ConfiguracionNegocioRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestController
@@ -13,9 +16,27 @@ import java.util.Map;
 public class AdminConfigController {
 
     private final ConfiguracionNegocioRepository configRepository;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public AdminConfigController(ConfiguracionNegocioRepository configRepository) {
         this.configRepository = configRepository;
+    }
+
+    public static String sanitizarHeroCalibracionesJson(String rawJson, ObjectMapper mapper) {
+        if (rawJson == null || rawJson.isBlank()) return "{}";
+        try {
+            Map<String, Object> parsed = mapper.readValue(rawJson, new TypeReference<Map<String, Object>>() {});
+            Map<String, Object> limpio = new LinkedHashMap<>();
+            for (Map.Entry<String, Object> entry : parsed.entrySet()) {
+                String key = entry.getKey();
+                if (key != null && !key.startsWith("data:image/") && key.length() <= 500) {
+                    limpio.put(key, entry.getValue());
+                }
+            }
+            return mapper.writeValueAsString(limpio);
+        } catch (Exception e) {
+            return rawJson.length() > 50000 ? "{}" : rawJson;
+        }
     }
 
     @GetMapping
@@ -57,7 +78,9 @@ public class AdminConfigController {
         if (datos.getImagenHeroPrincipal() != null) config.setImagenHeroPrincipal(datos.getImagenHeroPrincipal());
         if (datos.getImagenesHero() != null) config.setImagenesHero(datos.getImagenesHero());
         if (datos.getImagenesHeroMobile() != null) config.setImagenesHeroMobile(datos.getImagenesHeroMobile());
-        if (datos.getHeroCalibracionesJson() != null) config.setHeroCalibracionesJson(datos.getHeroCalibracionesJson());
+        if (datos.getHeroCalibracionesJson() != null) {
+            config.setHeroCalibracionesJson(sanitizarHeroCalibracionesJson(datos.getHeroCalibracionesJson(), objectMapper));
+        }
         if (datos.getHeroAjusteFit() != null) config.setHeroAjusteFit(datos.getHeroAjusteFit());
         if (datos.getHeroAjusteZoom() != null) config.setHeroAjusteZoom(datos.getHeroAjusteZoom());
         if (datos.getHeroAjustePosX() != null) config.setHeroAjustePosX(datos.getHeroAjustePosX());

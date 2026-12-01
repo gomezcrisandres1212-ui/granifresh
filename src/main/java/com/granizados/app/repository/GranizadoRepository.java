@@ -9,6 +9,7 @@ import java.util.List;
 @Repository
 public interface GranizadoRepository extends MongoRepository<Granizado, String> {
     List<Granizado> findByActivoTrueOrderByOrdenAsc();
+    List<Granizado> findByActivoTrueAndEsPremioTrueOrderByPuntosCanjeAsc();
     List<Granizado> findByCategoriaSlugAndActivoTrueOrderByOrdenAsc(String categoriaSlug);
     List<Granizado> findByTipoAndActivoTrueOrderByOrdenAsc(String tipo);
     List<Granizado> findByDestacadoTrueAndActivoTrueOrderByOrdenAsc();

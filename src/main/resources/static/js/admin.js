@@ -608,36 +608,52 @@ async function actualizarDatosAdmin() {
 async function cargarDashboard() {
     actualizarSaludoYFechaAdmin();
 
-    try {
-        const [resKpis, resPedidos, resGranizados, resAdmins] = await Promise.all([
-            fetch('/api/admin/dashboard/resumen', { headers: getAuthHeaders() }),
-            fetch('/api/admin/pedidos', { headers: getAuthHeaders() }),
-            fetch('/api/admin/granizados', { headers: getAuthHeaders() }),
-            fetch('/api/admin/usuarios', { headers: getAuthHeaders() })
-        ]);
+    const headers = getAuthHeaders();
 
-        if (resKpis.ok) {
-            AdminState.kpis = await resKpis.json();
-        }
-        if (resPedidos.ok) {
-            AdminState.pedidos = await resPedidos.json();
-            actualizarConteosFiltrosPedidos();
-        }
-        if (resGranizados.ok) {
-            AdminState.granizados = await resGranizados.json();
-            renderizarAlertasStockDashboard();
-        }
-        if (resAdmins.ok) {
-            AdminState.admins = await resAdmins.json();
-        }
+    const pKpis = fetch('/api/admin/dashboard/resumen', { headers })
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+            if (data) {
+                AdminState.kpis = data;
+                renderizarKPIsDashboard(AdminState.kpis);
+            }
+        })
+        .catch(err => console.error('Error al cargar KPIs:', err));
 
-        actualizarBadgesNavegacion();
-        renderizarKPIsDashboard(AdminState.kpis);
-        renderizarPedidosUrgentesDashboard();
+    const pPedidos = fetch('/api/admin/pedidos', { headers })
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+            if (data) {
+                AdminState.pedidos = data;
+                actualizarConteosFiltrosPedidos();
+                actualizarBadgesNavegacion();
+                renderizarPedidosUrgentesDashboard();
+            }
+        })
+        .catch(err => console.error('Error al cargar pedidos dashboard:', err));
 
-    } catch (err) {
-        console.error('Error al cargar dashboard:', err);
-    }
+    const pGranizados = fetch('/api/admin/granizados', { headers })
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+            if (data) {
+                AdminState.granizados = data;
+                renderizarAlertasStockDashboard();
+                actualizarBadgesNavegacion();
+            }
+        })
+        .catch(err => console.error('Error al cargar granizados dashboard:', err));
+
+    const pAdmins = fetch('/api/admin/usuarios', { headers })
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+            if (data) {
+                AdminState.admins = data;
+                actualizarBadgesNavegacion();
+            }
+        })
+        .catch(err => console.error('Error al cargar administradores:', err));
+
+    await Promise.allSettled([pKpis, pPedidos, pGranizados, pAdmins]);
 }
 
 function renderizarKPIsDashboard(kpis) {
