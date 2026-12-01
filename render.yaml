@@ -4,6 +4,7 @@ services:
     runtime: docker
     plan: free
     region: oregon
+    healthCheckPath: /ping
     envVars:
       - key: PORT
         value: 8080
