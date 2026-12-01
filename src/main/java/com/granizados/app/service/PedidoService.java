@@ -45,7 +45,7 @@ public class PedidoService {
         this.granizadoRepository = granizadoRepository;
     }
 
-    public Pedido crearPedido(Pedido pedido) {
+    public synchronized Pedido crearPedido(Pedido pedido) {
         // Generar código único no repetido
         String codigo;
         do {
@@ -59,32 +59,86 @@ public class PedidoService {
         pedido.setFechaActualizacion(new Date());
         pedido.setTiempoEstimadoMinutos(35);
 
-        // Recalcular subtotal con precios oficiales desde la base de datos (Blindaje
-        // contra manipulación de precios)
+        // Resolver sesión autenticada y cliente ANTES de tocar inventario o puntos
+        org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder
+                .getContext().getAuthentication();
+        String usuarioAuth = null;
+        boolean esAdmin = false;
+        boolean sesionValida = false;
+        if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
+            usuarioAuth = auth.getName();
+            esAdmin = auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+            sesionValida = true;
+        }
+
+        Optional<Cliente> clienteOpt = Optional.empty();
+        if (pedido.getClienteId() != null && !pedido.getClienteId().isBlank()) {
+            clienteOpt = clienteRepository.findById(pedido.getClienteId());
+        }
+        if (clienteOpt.isEmpty() && pedido.getClienteTelefono() != null && !pedido.getClienteTelefono().isBlank()) {
+            String telLimpio = pedido.getClienteTelefono().replaceAll("[^0-9]", "").trim();
+            if (!telLimpio.isBlank()) {
+                clienteOpt = clienteRepository.findByTelefono(telLimpio);
+            }
+        }
+        if (clienteOpt.isEmpty() && sesionValida && !esAdmin && usuarioAuth != null) {
+            clienteOpt = clienteRepository.findByTelefono(usuarioAuth.replaceAll("[^0-9]", "").trim());
+        }
+
+        boolean autenticado = false;
+        if (sesionValida) {
+            if (esAdmin) {
+                autenticado = true;
+            } else if (clienteOpt.isPresent() && usuarioAuth != null) {
+                Cliente cl = clienteOpt.get();
+                if (usuarioAuth.equals(cl.getTelefono()) || usuarioAuth.equals(cl.getId())) {
+                    autenticado = true;
+                }
+            }
+        }
+
+        // 1. Pre-validar ítems, premios y precios oficiales desde la base de datos
+        // (NO se modifica stock ni puntos hasta que todas las validaciones pasen)
         double subtotal = 0.0;
         boolean tienePremiosReclamados = false;
+        int totalPuntosPremiosCatalogo = 0;
+        java.util.List<String> nombresPremiosCanjeados = new java.util.ArrayList<>();
+        java.util.Map<String, Integer> descuentosStock = new java.util.LinkedHashMap<>();
+
         if (pedido.getItems() != null) {
             for (ItemPedido item : pedido.getItems()) {
                 if (item != null) {
-                    int cant = Math.max(1, Math.min(item.getCantidad(), 100));
-                    item.setCantidad(cant);
-
                     if (item.isEsPremio()) {
-                        // Es un premio de stock reclamado con GraniPoints (100% GRATIS, $0 COP)
+                        // Blindaje estricto: un premio reclamado es SIEMPRE exactamente 1 granizado
+                        item.setCantidad(1);
                         tienePremiosReclamados = true;
                         item.setPrecioUnitario(0.0);
                         item.setCostoToppings(0.0);
                         item.setSubtotal(0.0);
 
-                        if (item.getGranizadoId() != null && !item.getGranizadoId().isBlank()) {
-                            granizadoRepository.findById(item.getGranizadoId()).ifPresent(g -> {
-                                item.setGranizadoNombre(g.getNombre());
-                                // Descontar del inventario real
-                                g.setStockDisponible(Math.max(0, g.getStockDisponible() - cant));
-                                granizadoRepository.save(g);
-                            });
+                        if (item.getGranizadoId() == null || item.getGranizadoId().isBlank()) {
+                            throw new IllegalArgumentException("El premio seleccionado no es válido.");
                         }
+                        Granizado g = granizadoRepository.findById(item.getGranizadoId())
+                                .orElseThrow(() -> new IllegalArgumentException("El premio seleccionado ya no existe."));
+                        if (!g.isActivo() || !g.isEsPremio()) {
+                            throw new IllegalArgumentException("El producto \"" + g.getNombre() + "\" no está disponible como premio.");
+                        }
+                        int stockNecesario = descuentosStock.getOrDefault(g.getId(), 0) + 1;
+                        if (g.getStockDisponible() < stockNecesario) {
+                            throw new IllegalArgumentException("Lo sentimos, no hay stock disponible para el premio \"" + g.getNombre() + "\".");
+                        }
+
+                        int ptsPremio = g.getPuntosCanje() > 0 ? g.getPuntosCanje() : 100;
+                        item.setGranizadoNombre(g.getNombre());
+                        item.setPuntosCanjeados(ptsPremio);
+                        totalPuntosPremiosCatalogo += ptsPremio;
+                        nombresPremiosCanjeados.add(g.getNombre());
+                        descuentosStock.put(g.getId(), stockNecesario);
                     } else {
+                        int cant = Math.max(1, Math.min(item.getCantidad(), 100));
+                        item.setCantidad(cant);
+                        item.setPuntosCanjeados(0);
                         double precioReal = item.getPrecioUnitario();
                         if (item.getGranizadoId() != null && !item.getGranizadoId().isBlank()) {
                             Optional<Granizado> granOpt = granizadoRepository.findById(item.getGranizadoId());
@@ -99,9 +153,7 @@ public class PedidoService {
                                     }
                                 }
                                 item.setGranizadoNombre(g.getNombre());
-                                // Descontar del inventario real
-                                g.setStockDisponible(Math.max(0, g.getStockDisponible() - cant));
-                                granizadoRepository.save(g);
+                                descuentosStock.put(g.getId(), descuentosStock.getOrDefault(g.getId(), 0) + cant);
                             }
                         }
                         item.setPrecioUnitario(precioReal);
@@ -116,6 +168,27 @@ public class PedidoService {
                 }
             }
         }
+
+        // Si el pedido incluye premios del catálogo, exigir sesión válida y saldo suficiente ANTES de confirmar
+        if (tienePremiosReclamados) {
+            if (!autenticado || clienteOpt.isEmpty()) {
+                throw new IllegalArgumentException("Debes iniciar sesión en tu cuenta del Club GraniPoints para canjear tu premio.");
+            }
+            Cliente clPremio = clienteOpt.get();
+            if (clPremio.getGranipoints() < totalPuntosPremiosCatalogo) {
+                throw new IllegalArgumentException("Puntos insuficientes para canjear tu premio. Tienes "
+                        + clPremio.getGranipoints() + " pts y necesitas " + totalPuntosPremiosCatalogo + " pts.");
+            }
+        }
+
+        // Aplicar descuentos de inventario ahora que todas las validaciones pasaron
+        for (java.util.Map.Entry<String, Integer> entry : descuentosStock.entrySet()) {
+            granizadoRepository.findById(entry.getKey()).ifPresent(g -> {
+                g.setStockDisponible(Math.max(0, g.getStockDisponible() - entry.getValue()));
+                granizadoRepository.save(g);
+            });
+        }
+
         pedido.setSubtotal(subtotal);
 
         // Determinar si es recogida en el local o domicilio express
@@ -150,48 +223,36 @@ public class PedidoService {
         ConfiguracionJuegos configJuegos = configJuegosRepository.findFirstByOrderByIdAsc()
                 .orElseGet(() -> configJuegosRepository.save(new ConfiguracionJuegos()));
 
-        Optional<Cliente> clienteOpt = Optional.empty();
-        if (pedido.getClienteId() != null && !pedido.getClienteId().isBlank()) {
-            clienteOpt = clienteRepository.findById(pedido.getClienteId());
-        } else if (pedido.getClienteTelefono() != null) {
-            String telLimpio = pedido.getClienteTelefono().replaceAll("[^0-9]", "").trim();
-            clienteOpt = clienteRepository.findByTelefono(telLimpio);
-        }
-
-        // Blindaje contra consumo no autorizado de puntos ajenos:
-        // Si se intenta usar puntos, verificar que la petición provenga de una sesión
-        // autenticada con dicho teléfono
-        if (puntosUsados > 0) {
-            boolean autenticado = false;
-            org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder
-                    .getContext().getAuthentication();
-
-            if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
-                String usuarioAuth = auth.getName();
-                boolean esAdmin = auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-                if (esAdmin) {
-                    autenticado = true;
-                } else if (clienteOpt.isPresent()) {
-                    Cliente cl = clienteOpt.get();
-                    if (usuarioAuth != null
-                            && (usuarioAuth.equals(cl.getTelefono()) || usuarioAuth.equals(cl.getId()))) {
-                        autenticado = true;
-                    }
-                }
-            }
-
-            if (!autenticado) {
-                puntosUsados = 0;
-                descuentoPuntos = 0.0;
-                pedido.setTipoCanje(null);
-            }
+        // Blindaje contra consumo no autorizado de puntos ajenos en descuentos de checkout
+        if (puntosUsados > 0 && !autenticado) {
+            puntosUsados = 0;
+            descuentoPuntos = 0.0;
+            pedido.setTipoCanje(null);
         }
 
         if (clienteOpt.isPresent()) {
             Cliente cliente = clienteOpt.get();
             pedido.setClienteId(cliente.getId());
 
-            // 1. Canje de puntos: o 1 Granizado Gratis o Descuento en Dinero
+            // 0. Descuento atómico de puntos por premios reclamados del catálogo (solo al confirmar el pedido final)
+            if (tienePremiosReclamados && totalPuntosPremiosCatalogo > 0) {
+                cliente.setGranipoints(cliente.getGranipoints() - totalPuntosPremiosCatalogo);
+                TransaccionPuntos transPremio = new TransaccionPuntos(
+                        cliente.getId(),
+                        cliente.getTelefono(),
+                        cliente.getNombre(),
+                        "CANJE_PREMIO",
+                        -totalPuntosPremiosCatalogo,
+                        cliente.getGranipoints(),
+                        "🎁 Canje de premio: " + String.join(", ", nombresPremiosCanjeados) + " en pedido " + codigo,
+                        codigo);
+                transaccionRepository.save(transPremio);
+                if (pedido.getTipoCanje() == null || pedido.getTipoCanje().isBlank()) {
+                    pedido.setTipoCanje("PREMIO_CATALOGO");
+                }
+            }
+
+            // 1. Canje adicional de puntos sobre ítems pagos (si subtotal > 0): 1 Granizado Gratis o Descuento en Dinero
             int ptsGranizadoGratis = configJuegos.getPuntosParaGranizadoGratis() > 0
                     ? configJuegos.getPuntosParaGranizadoGratis()
                     : 120;
@@ -199,13 +260,17 @@ public class PedidoService {
                     || (configJuegos.isCanjePorGranizadoHabilitado() && puntosUsados == ptsGranizadoGratis
                             && pedido.getDescuentoPuntos() > (puntosUsados * configJuegos.getValorPesosPorPunto()));
 
-            if (puntosUsados > 0 && cliente.getGranipoints() >= puntosUsados) {
+            if (subtotal > 0 && puntosUsados > 0 && cliente.getGranipoints() >= puntosUsados) {
                 if (esCanjeGranizadoGratis && configJuegos.isCanjePorGranizadoHabilitado()) {
-                    // El canje de 1 Granizado Gratis descuenta el 100% del valor de 1 granizado sin
-                    // tope de porcentaje
+                    // El canje de 1 Granizado Gratis descuenta el 100% del valor de 1 granizado pago
                     double precioPrimerGranizado = subtotal;
-                    if (pedido.getItems() != null && !pedido.getItems().isEmpty()) {
-                        precioPrimerGranizado = pedido.getItems().get(0).getPrecioUnitario();
+                    if (pedido.getItems() != null) {
+                        for (ItemPedido itPago : pedido.getItems()) {
+                            if (itPago != null && !itPago.isEsPremio() && itPago.getPrecioUnitario() > 0) {
+                                precioPrimerGranizado = itPago.getPrecioUnitario();
+                                break;
+                            }
+                        }
                     }
                     descuentoPuntos = Math.min(subtotal, precioPrimerGranizado);
                     cliente.setGranipoints(cliente.getGranipoints() - puntosUsados);
@@ -292,7 +357,8 @@ public class PedidoService {
             descuentoPuntos = 0.0;
         }
 
-        pedido.setPuntosUsados(puntosUsados);
+        int totalPuntosConsumidos = puntosUsados + totalPuntosPremiosCatalogo;
+        pedido.setPuntosUsados(totalPuntosConsumidos);
         pedido.setDescuentoPuntos(descuentoPuntos);
         pedido.setPuntosGanados(puntosGanados);
 
@@ -301,7 +367,7 @@ public class PedidoService {
 
         // Si el total final es 0 COP por canje de puntos o por ser premio reclamado, el método de pago oficial es
         // GRANIPOINTS
-        if (totalFinal == 0 && (puntosUsados > 0 || tienePremiosReclamados)) {
+        if (totalFinal == 0 && (totalPuntosConsumidos > 0 || tienePremiosReclamados)) {
             pedido.setMetodoPago("GRANIPOINTS");
         }
 

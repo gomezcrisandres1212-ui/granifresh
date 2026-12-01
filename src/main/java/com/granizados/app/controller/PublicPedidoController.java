@@ -33,13 +33,17 @@ public class PublicPedidoController {
             return ResponseEntity.badRequest().body(Map.of("error", "El pedido debe contener al menos un granizado"));
         }
 
-        Pedido guardado = pedidoService.crearPedido(pedido);
-        return ResponseEntity.ok(Map.of(
-                "exito", true,
-                "mensaje", "¡Pedido recibido con éxito! Tus granizados entrarán a congelador y batido de inmediato.",
-                "codigoPedido", guardado.getCodigoPedido(),
-                "pedido", guardado
-        ));
+        try {
+            Pedido guardado = pedidoService.crearPedido(pedido);
+            return ResponseEntity.ok(Map.of(
+                    "exito", true,
+                    "mensaje", "¡Pedido recibido con éxito! Tus granizados entrarán a congelador y batido de inmediato.",
+                    "codigoPedido", guardado.getCodigoPedido(),
+                    "pedido", guardado
+            ));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 
     @GetMapping("/rastreo/{codigo}")

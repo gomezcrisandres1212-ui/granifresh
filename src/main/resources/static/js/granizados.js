@@ -532,7 +532,7 @@
     var sIdx = sizeIndex !== undefined ? sizeIndex : 0;
     var size = (prod.sizes && prod.sizes[sIdx]) || "12oz";
     var inCart = cart.find(function (it) {
-      return it.id === prod.id && it.tamano === size;
+      return !it.esPremio && it.id === prod.id && it.tamano === size;
     });
     if (inCart && inCart.qty > 0) {
       return '<div class="card-qty-ctrl">' +
@@ -555,7 +555,7 @@
     var precio = (prod.priceList && prod.priceList[sIdx]) || prod.p;
 
     var idx = cart.findIndex(function (it) {
-      return it.id === prod.id && it.tamano === tamano;
+      return !it.esPremio && it.id === prod.id && it.tamano === tamano;
     });
 
     if (idx !== -1) {
@@ -1165,7 +1165,14 @@
         var parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
           cart = parsed.map(function (it) {
-            it.qty = it.qty && it.qty > 0 ? it.qty : 1;
+            if (it.esPremio === true) {
+              it.qty = 1;
+              it.cantidad = 1;
+              it.p = 0;
+              it.precio = 0;
+            } else {
+              it.qty = it.qty && it.qty > 0 ? it.qty : 1;
+            }
             return it;
           });
         } else {
@@ -1363,25 +1370,37 @@
     var html = "";
     cart.forEach(function (it, idx) {
       var thumb = it.img && it.img.trim() !== ""
-        ? '<img src="' + it.img + '" alt="' + it.n + '" onerror="this.parentElement.textContent=\'' + (it.e || '🥤') + '\'">'
+        ? '<img src="' + it.img + '" alt="' + escapeHtmlText(it.n || "") + '" onerror="this.parentElement.textContent=\'' + (it.e || '🥤') + '\'">'
         : (it.e || '🥤');
 
-      var qty = it.qty || 1;
-      var itemTotal = it.p * qty;
+      var esPremio = it.esPremio === true;
+      if (esPremio) {
+        it.qty = 1;
+        it.cantidad = 1;
+      }
+      var qty = esPremio ? 1 : (it.qty || 1);
+      var itemTotal = esPremio ? 0 : (it.p * qty);
+      var subPrecioHtml = esPremio
+        ? (it.tamano || '12oz') + ' · <b style="color:#10B981;">GRATIS</b> <span style="background:rgba(255,183,3,0.18); color:#FFB703; padding:2px 6px; border-radius:5px; font-weight:800; font-size:0.72rem; border:1px solid rgba(255,183,3,0.35);">⭐ ' + (it.puntosCanjeados || 100) + ' pts</span>'
+        : (it.tamano || '12oz Frappé') + ' · <b style="color:var(--li);">' + fmt(itemTotal) + '</b>';
+
+      var qtyControlHtml = esPremio
+        ? '<div class="chk-qty-locked" title="Este premio equivale a 1 único granizado" style="display:inline-flex; align-items:center; gap:5px; background:rgba(255,183,3,0.14); border:1px solid rgba(255,183,3,0.4); border-radius:8px; padding:5px 10px; color:#FFB703; font-weight:800; font-size:12px; white-space:nowrap;">🎁 1 Premio</div>'
+        : '<div class="chk-qty-selector" style="display:inline-flex; align-items:center; gap:6px; background:rgba(255,255,255,0.06); border:1px solid rgba(52,211,153,0.35); border-radius:8px; padding:3px 6px;">' +
+          '<button type="button" class="chk-qty-btn chk-qty-minus" onclick="modificarCantidadCartItem(' + idx + ', -1)" aria-label="Restar una unidad" title="Restar uno" style="width:26px; height:26px; border:none; background:rgba(255,255,255,0.08); border-radius:6px; color:#fff; font-weight:800; cursor:pointer; font-size:15px; display:grid; place-items:center;">−</button>' +
+          '<span class="chk-qty-val" style="min-width:20px; text-align:center; font-weight:800; color:#fff; font-size:13.5px;">' + qty + '</span>' +
+          '<button type="button" class="chk-qty-btn chk-qty-plus" onclick="modificarCantidadCartItem(' + idx + ', 1)" aria-label="Sumar otra unidad" title="Sumar otro" style="width:26px; height:26px; border:none; background:rgba(255,255,255,0.08); border-radius:6px; color:#fff; font-weight:800; cursor:pointer; font-size:15px; display:grid; place-items:center;">+</button>' +
+          '</div>';
 
       html +=
         '<div class="chk-item-card">' +
         '<div class="chk-item-thumb">' + thumb + '</div>' +
         '<div class="chk-item-info">' +
-        '<h4 class="chk-item-name">' + it.n + '</h4>' +
-        '<div class="chk-item-sub">' + (it.tamano || '12oz Frappé') + ' · <b style="color:var(--li);">' + fmt(itemTotal) + '</b></div>' +
+        '<h4 class="chk-item-name">' + escapeHtmlText(it.n || it.nombre || "Granizado") + '</h4>' +
+        '<div class="chk-item-sub">' + subPrecioHtml + '</div>' +
         '</div>' +
         '<div class="chk-item-qty-wrap">' +
-        '<div class="chk-qty-selector" style="display:inline-flex; align-items:center; gap:6px; background:rgba(255,255,255,0.06); border:1px solid rgba(52,211,153,0.35); border-radius:8px; padding:3px 6px;">' +
-        '<button type="button" class="chk-qty-btn chk-qty-minus" onclick="modificarCantidadCartItem(' + idx + ', -1)" aria-label="Restar una unidad" title="Restar uno" style="width:26px; height:26px; border:none; background:rgba(255,255,255,0.08); border-radius:6px; color:#fff; font-weight:800; cursor:pointer; font-size:15px; display:grid; place-items:center;">−</button>' +
-        '<span class="chk-qty-val" style="min-width:20px; text-align:center; font-weight:800; color:#fff; font-size:13.5px;">' + qty + '</span>' +
-        '<button type="button" class="chk-qty-btn chk-qty-plus" onclick="modificarCantidadCartItem(' + idx + ', 1)" aria-label="Sumar otra unidad" title="Sumar otro" style="width:26px; height:26px; border:none; background:rgba(255,255,255,0.08); border-radius:6px; color:#fff; font-weight:800; cursor:pointer; font-size:15px; display:grid; place-items:center;">+</button>' +
-        '</div>' +
+        qtyControlHtml +
         '<button type="button" class="chk-del-btn" onclick="quitarItemCart(' + idx + ')" title="Quitar este granizado del pedido" aria-label="Quitar este granizado">' +
         '<svg class="chk-del-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
         '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>' +
@@ -1399,6 +1418,14 @@
   // Modificar cantidad directamente desde el Paso 1 del checkout
   window.modificarCantidadCartItem = function (index, delta) {
     if (index >= 0 && index < cart.length) {
+      if (cart[index].esPremio === true) {
+        cart[index].qty = 1;
+        cart[index].cantidad = 1;
+        if (window.showToast) {
+          window.showToast("El premio corresponde a 1 único granizado 🎁", "warning");
+        }
+        return;
+      }
       cart[index].qty = (cart[index].qty || 1) + delta;
       if (cart[index].qty <= 0) {
         var removed = cart.splice(index, 1);
@@ -1417,8 +1444,15 @@
       var removed = cart.splice(index, 1);
       upd();
       renderCheckoutItems();
+      if (typeof window.renderizarCatalogoPremiosModal === "function") {
+        window.renderizarCatalogoPremiosModal();
+      }
       if (removed.length) {
-        window.showToast("Quitaste " + removed[0].n + " del carrito", "info");
+        if (removed[0].esPremio === true) {
+          window.showToast("Quitaste el premio del carrito (tus GraniPoints siguen intactos 🎁)", "info");
+        } else {
+          window.showToast("Quitaste " + removed[0].n + " del carrito", "info");
+        }
       }
     }
   };
@@ -1516,36 +1550,20 @@
       if (input) card.classList.toggle("active", input.value === metodo);
     });
 
-    var esEfectivo = metodo === "EFECTIVO";
-    var guideTrans = $("#chk-steps-transferencia");
-    var guideCash = $("#chk-steps-efectivo");
-    if (guideTrans) guideTrans.style.display = esEfectivo ? "none" : "block";
-    if (guideCash) guideCash.style.display = esEfectivo ? "block" : "none";
-
-    var sub = $("#chk-step-subtitle");
-    if (sub && checkoutState.pasoActual === 3) {
-      sub.textContent = esEfectivo
-        ? "Paso 3 de 3: Confirma tu pedido para pagar en caja al recoger"
-        : "Paso 3 de 3: Transfiere a cuenta y envía comprobante";
-    }
-
-    var btnNext = $("#btn-chk-next");
-    if (btnNext && checkoutState.pasoActual === 3) {
-      btnNext.innerHTML = esEfectivo
-        ? "📲 Confirmar Pedido para Recogida ➔"
-        : "📲 Enviar Comprobante por WhatsApp ➔";
-    }
+    actualizarValoresTotales();
   };
 
   // Calcular y refrescar totales
   function actualizarValoresTotales() {
     var subtotal = cart.reduce(function (a, b) { return a + (b.p * (b.qty || 1)); }, 0);
     var count = cart.reduce(function (a, b) { return a + (b.qty || 1); }, 0);
+    var tienePremios = cart.some(function (b) { return b.esPremio === true; });
+    var puntosPremios = cart.reduce(function (a, b) { return a + (b.esPremio === true ? (b.puntosCanjeados || 100) : 0); }, 0);
     var costoEnvio = checkoutState.metodoEntrega === "DOMICILIO" ? checkoutState.costoEnvio : 0;
 
     var descPuntos = (window.GraniClubState && window.GraniClubState.descuentoCalculado) || 0;
     var total = Math.max(0, (subtotal - descPuntos) + costoEnvio);
-    var esGratisPuntos = (total === 0 && descPuntos > 0);
+    var esGratisPuntos = (total === 0 && (descPuntos > 0 || tienePremios));
 
     var elSub = $("#checkout-subtotal-val");
     if (elSub) elSub.textContent = fmt(subtotal);
@@ -1577,7 +1595,17 @@
     var elCostBadge = $("#chk-delivery-cost-badge");
     if (elCostBadge) elCostBadge.textContent = fmt((rawCatalog && rawCatalog.configuracion && rawCatalog.configuracion.costoEnvioBase) || 5000) + " COP";
 
-    // Si estamos en el paso 3, ajustar la vista según si es 100% gratis por puntos o requiere pago
+    // En Paso 2, si el pedido actual es 100% canje de premio ($0), ajustar texto del botón
+    if (checkoutState.pasoActual === 2) {
+      var btnStep2 = $("#btn-chk-next");
+      if (btnStep2) {
+        btnStep2.innerHTML = esGratisPuntos
+          ? "Continuar a Canjear Premio ➔"
+          : "Continuar al Pago ➔";
+      }
+    }
+
+    // Si estamos en el paso 3, ajustar la vista según si es 100% gratis por puntos/premio o requiere pago
     if (checkoutState.pasoActual === 3) {
       var boxGratis = $("#chk-box-pedido-gratis-puntos");
       var headingPay = $("#chk-heading-metodo-pago");
@@ -1588,14 +1616,34 @@
       var btnNext = $("#btn-chk-next");
 
       if (esGratisPuntos) {
-        if (boxGratis) boxGratis.style.display = "block";
+        if (boxGratis) {
+          boxGratis.style.display = "block";
+          var pDescGratis = boxGratis.querySelector("p");
+          if (pDescGratis) {
+            if (tienePremios && puntosPremios > 0) {
+              pDescGratis.innerHTML =
+                "Al presionar <strong>Canjear Premio</strong> se consumirán <strong>" + puntosPremios + " GraniPoints</strong> de tu cuenta. <strong>Total a pagar: $0 COP</strong>.<br>" +
+                "No requieres transferir dinero ni pagar en efectivo. ¡Tus puntos solo se descuentan al confirmar!";
+            } else {
+              pDescGratis.innerHTML =
+                "Has cubierto tu granizado con tus puntos acumulados. <strong>Total a pagar: $0 COP</strong>.<br>" +
+                "No requieres transferir dinero ni pagar en efectivo. ¡Solo confirma y lo prepararemos de inmediato!";
+            }
+          }
+        }
         if (headingPay) headingPay.style.display = "none";
         if (gridPay) gridPay.style.display = "none";
         if (guideTrans) guideTrans.style.display = "none";
         if (guideCash) guideCash.style.display = "none";
-        if (sub) sub.textContent = "Paso 3 de 3: ¡Tu pedido es 100% Gratis con GraniPoints! 🎉";
+        if (sub) {
+          sub.textContent = tienePremios
+            ? "Paso 3 de 3: Confirma el canje de tu premio con GraniPoints 🎁"
+            : "Paso 3 de 3: ¡Tu pedido es 100% Gratis con GraniPoints! 🎉";
+        }
         if (btnNext) {
-          btnNext.innerHTML = "🎁 Confirmar Canje de Granizado Gratis ➔";
+          btnNext.innerHTML = tienePremios
+            ? ("🎁 Canjear Premio" + (puntosPremios > 0 ? " (" + puntosPremios + " pts)" : "") + " ➔")
+            : "🎁 Confirmar Canje de Granizado Gratis ➔";
           btnNext.style.background = "linear-gradient(135deg, #10B981, #059669)";
           btnNext.style.boxShadow = "0 4px 18px rgba(16, 185, 129, 0.4)";
         }
@@ -1612,9 +1660,15 @@
             : "Paso 3 de 3: Transfiere a cuenta y envía comprobante";
         }
         if (btnNext) {
-          btnNext.innerHTML = esEfectivo
-            ? "📲 Confirmar Pedido para Recogida ➔"
-            : "📲 Enviar Comprobante por WhatsApp ➔";
+          if (tienePremios) {
+            btnNext.innerHTML = esEfectivo
+              ? "🎁 Canjear Premio y Confirmar Recogida ➔"
+              : "🎁 Canjear Premio y Enviar Comprobante ➔";
+          } else {
+            btnNext.innerHTML = esEfectivo
+              ? "📲 Confirmar Pedido para Recogida ➔"
+              : "📲 Enviar Comprobante por WhatsApp ➔";
+          }
           btnNext.style.background = "linear-gradient(135deg, #10B981, #059669)";
           btnNext.style.boxShadow = "0 4px 18px rgba(16, 185, 129, 0.4)";
         }
@@ -2257,9 +2311,10 @@
 
     var descPuntos = (window.GraniClubState && window.GraniClubState.descuentoCalculado) || 0;
     var puntosUsados = (window.GraniClubState && window.GraniClubState.puntosAUsar) || 0;
+    var tienePremios = cart.some(function (b) { return b.esPremio === true; });
     var clienteId = (window.GraniClubState && window.GraniClubState.cliente && window.GraniClubState.cliente.id) || null;
     var total = Math.max(0, (subtotal - descPuntos) + costoEnvio);
-    var esPuntosGratis = (total === 0 && puntosUsados > 0);
+    var esPuntosGratis = (total === 0 && (puntosUsados > 0 || tienePremios));
     var metodoPagoFinal = esPuntosGratis ? "GRANIPOINTS" : checkoutState.metodoPago;
 
     var dirSede = (rawCatalog.configuracion && rawCatalog.configuracion.direccionSede) || "el local comercial";
@@ -2323,17 +2378,18 @@
       costoEnvio: costoEnvio,
       total: total,
       items: cart.map(function (it) {
+        var esPrem = it.esPremio === true;
         return {
           granizadoId: it.id,
           granizadoNombre: it.n || it.nombre,
           nombreGranizado: it.n || it.nombre,
           tamano: it.tamano || "12oz",
-          precioUnitario: it.p !== undefined ? it.p : (it.precio || 0),
-          cantidad: it.qty || 1,
+          precioUnitario: esPrem ? 0 : (it.p !== undefined ? it.p : (it.precio || 0)),
+          cantidad: esPrem ? 1 : (it.qty || 1),
           toppingsSeleccionados: [],
           escarchadoSeleccionado: "Natural",
-          esPremio: it.esPremio === true,
-          puntosCanjeados: it.puntosCanjeados || 0
+          esPremio: esPrem,
+          puntosCanjeados: esPrem ? (it.puntosCanjeados || 0) : 0
         };
       })
     };
@@ -2517,10 +2573,8 @@
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.innerHTML = checkoutState.metodoPago === "EFECTIVO"
-          ? "📲 Confirmar Pedido para Recogida ➔"
-          : "📲 Enviar Comprobante por WhatsApp ➔";
       }
+      actualizarValoresTotales();
     }
   }
 
@@ -3141,10 +3195,15 @@
 
     var cl = GraniClubState.cliente || { granipoints: 0 };
     var misPuntos = cl.granipoints || 0;
+    var puntosReservados = cart.reduce(function (acc, it) {
+      return acc + (it.esPremio === true ? (it.puntosCanjeados || 100) : 0);
+    }, 0);
+    var puntosDisponibles = Math.max(0, misPuntos - puntosReservados);
 
     cont.innerHTML = premios.map(function (p) {
       var ptsReq = p.puntosCanje || 100;
-      var puedeReclamar = misPuntos >= ptsReq;
+      var yaEnCarrito = cart.some(function (it) { return it.esPremio === true && it.id === p.id; });
+      var puedeReclamar = puntosDisponibles >= ptsReq;
       var stock = p.stockDisponible !== undefined ? p.stockDisponible : 99;
       var agotoStock = stock <= 0;
       var pct = Math.min(100, Math.round((misPuntos / ptsReq) * 100));
@@ -3156,13 +3215,15 @@
       var posY = aj.posY !== undefined ? aj.posY : 50;
 
       var btnHtml = "";
-      if (agotoStock) {
+      if (yaEnCarrito) {
+        btnHtml = '<button type="button" class="premio-btn-claim" style="background:linear-gradient(135deg,#059669,#10B981);" onclick="cerrarModales(); abrirCheckout(1);">✅ En tu Carrito (Ir a Canjear)</button>';
+      } else if (agotoStock) {
         btnHtml = '<button type="button" class="premio-btn-disabled" disabled>⚠️ Sin Stock Temporal</button>';
       } else if (puedeReclamar) {
         btnHtml = '<button type="button" class="premio-btn-claim" onclick="reclamarPremioCliente(\'' + p.id + '\')">🎁 Reclamar Gratis</button>';
       } else {
-        var faltan = ptsReq - misPuntos;
-        btnHtml = '<button type="button" class="premio-btn-disabled" disabled>🔒 Faltan ' + faltan + ' pts</button>';
+        var faltan = ptsReq - puntosDisponibles;
+        btnHtml = '<button type="button" class="premio-btn-disabled" disabled>🔒 ' + (puntosReservados > 0 ? 'Reservados en carrito' : ('Faltan ' + faltan + ' pts')) + '</button>';
       }
 
       var barColor = puedeReclamar ? "linear-gradient(90deg, #10B981, #34D399)" : "linear-gradient(90deg, #FFB703, #FB8500)";
@@ -3231,17 +3292,32 @@
     var p = prods.find(function (x) { return x.id === granizadoId; });
     if (!p) return;
 
-    var ptsReq = p.puntosCanje || 100;
-    if ((GraniClubState.cliente.granipoints || 0) < ptsReq) {
-      window.showToast("Puntos insuficientes para este premio", "warning");
+    // Si este premio ya está en el carrito, abrir directamente el carrito sin duplicarlo
+    var yaEnCarrito = cart.some(function (it) { return it.esPremio === true && it.id === granizadoId; });
+    if (yaEnCarrito) {
+      window.showToast("Ya tienes \"" + p.nombre + "\" en tu carrito listo para canjear 🎁", "info");
+      cerrarModales();
+      setTimeout(function () { abrirCheckout(1); }, 200);
       return;
     }
 
-    if (!confirm("¿Deseas canjear " + ptsReq + " GraniPoints por \"" + p.nombre + "\" 100% GRATIS? Se agregará a tu carrito de inmediato.")) {
+    var ptsReq = p.puntosCanje || 100;
+    var puntosReservados = cart.reduce(function (acc, it) {
+      return acc + (it.esPremio === true ? (it.puntosCanjeados || 100) : 0);
+    }, 0);
+    var puntosDisponibles = Math.max(0, (GraniClubState.cliente.granipoints || 0) - puntosReservados);
+
+    if (puntosDisponibles < ptsReq) {
+      window.showToast("Puntos insuficientes (recuerda los puntos reservados por premios en tu carrito)", "warning");
+      return;
+    }
+
+    if (!confirm("¿Deseas agregar \"" + p.nombre + "\" (1 granizado gratis por " + ptsReq + " GraniPoints) a tu carrito?\n\nTus puntos solo se descontarán cuando presiones \"Canjear Premio\" al finalizar.")) {
       return;
     }
 
     try {
+      // Validar stock y saldo en vivo en el servidor SIN descontar puntos todavía
       var res = await fetch("/api/cliente/reclamar-premio", {
         method: "POST",
         headers: {
@@ -3257,11 +3333,13 @@
         return;
       }
 
-      // Actualizar saldo del cliente
-      GraniClubState.cliente.granipoints = data.saldoPuntos;
-      actualizarUIPerfilCliente();
+      // Sincronizar saldo real (aún sin descontar: se consumen al confirmar el canje final)
+      if (typeof data.saldoPuntos === "number") {
+        GraniClubState.cliente.granipoints = data.saldoPuntos;
+        actualizarUIPerfilCliente();
+      }
 
-      // Agregar al carrito como item gratis $0 COP
+      // Agregar al carrito como premio fijo de 1 unidad ($0 COP)
       var itemPremio = {
         id: p.id,
         n: p.nombre + " 🎁 (Premio)",
@@ -3282,12 +3360,13 @@
 
       cart.push(itemPremio);
       upd();
+      renderizarCatalogoPremiosModal();
 
       if (typeof lanzarConfetiCelebracion === "function") {
         lanzarConfetiCelebracion();
       }
 
-      window.showToast("¡Felicidades! Reclamaste \"" + p.nombre + "\" gratis 🎁. Ya está en tu carrito.", "success");
+      window.showToast("🎁 \"" + p.nombre + "\" añadido al carrito. Tus " + (data.puntosCanjeados || ptsReq) + " pts se descontarán al confirmar el canje.", "success");
 
       // Cerrar modal de premios y abrir el carrito con el premio de inmediato
       cerrarModales();
@@ -4508,11 +4587,19 @@
 
     var cl = GraniClubState.cliente;
     var subtotal = cart.reduce(function (a, b) { return a + (b.p * (b.qty || 1)); }, 0);
+    var puntosReservadosPremios = cart.reduce(function (a, b) {
+      return a + (b.esPremio === true ? (b.puntosCanjeados || 100) : 0);
+    }, 0);
 
     if (cl && cl.id) {
+      var puntosDisponiblesExtra = Math.max(0, (cl.granipoints || 0) - puntosReservadosPremios);
       if (boxLogueado) boxLogueado.style.display = "block";
       if (boxDeslogueado) boxDeslogueado.style.display = "none";
-      if (elPuntosDisp) elPuntosDisp.textContent = (cl.granipoints || 0).toLocaleString("es-CO");
+      if (elPuntosDisp) {
+        elPuntosDisp.textContent = puntosReservadosPremios > 0
+          ? (puntosDisponiblesExtra.toLocaleString("es-CO") + " (+ " + puntosReservadosPremios + " en premio)")
+          : (cl.granipoints || 0).toLocaleString("es-CO");
+      }
 
       var cfg = GraniClubState.configPublica || {};
       var canjeDescHabilitado = cfg.canjePuntosHabilitado !== undefined ? cfg.canjePuntosHabilitado : true;
@@ -4523,15 +4610,15 @@
       var maxPorc = (cfg.maximoPorcentajeDescuentoPedido || 50) / 100.0;
       var maxPesosDesc = subtotal * maxPorc;
       var maxPuntosUsables = Math.floor(maxPesosDesc / valPunto);
-      var maxFinal = Math.min(cl.granipoints || 0, maxPuntosUsables);
+      var maxFinal = Math.min(puntosDisponiblesExtra, maxPuntosUsables);
 
       // Bloque Descuento en Dinero
       var bloqueDesc = document.getElementById("co-bloque-canje-descuento");
       if (bloqueDesc) {
-        bloqueDesc.style.display = canjeDescHabilitado ? "block" : "none";
+        bloqueDesc.style.display = (canjeDescHabilitado && subtotal > 0) ? "block" : "none";
       }
 
-      if (maxFinal < minPuntos || !canjeDescHabilitado) {
+      if (maxFinal < minPuntos || !canjeDescHabilitado || subtotal <= 0) {
         if (chkUsar) {
           chkUsar.disabled = true;
           chkUsar.checked = false;
@@ -4541,20 +4628,20 @@
         if (chkUsar) chkUsar.disabled = false;
       }
 
-      // Bloque Granizado Gratis
+      // Bloque Granizado Gratis (solo si hay ítems pagos en el carrito)
       if (bloqueGranizado) {
-        if (canjeGranHabilitado && cart.length > 0) {
+        if (canjeGranHabilitado && subtotal > 0) {
           bloqueGranizado.style.display = "block";
           var txtPtsGran = document.getElementById("co-txt-granizado-gratis-pts");
-          if (cl.granipoints >= ptsGranizado) {
+          if (puntosDisponiblesExtra >= ptsGranizado) {
             if (chkGranizado) chkGranizado.disabled = false;
-            if (txtPtsGran) txtPtsGran.textContent = "Cuesta " + ptsGranizado + " GraniPoints. Tienes " + cl.granipoints + " pts disponibles.";
+            if (txtPtsGran) txtPtsGran.textContent = "Cuesta " + ptsGranizado + " GraniPoints. Tienes " + puntosDisponiblesExtra + " pts disponibles.";
           } else {
             if (chkGranizado) {
               chkGranizado.disabled = true;
               chkGranizado.checked = false;
             }
-            if (txtPtsGran) txtPtsGran.textContent = "Cuesta " + ptsGranizado + " GraniPoints (Tienes " + cl.granipoints + " pts, te faltan " + (ptsGranizado - cl.granipoints) + " pts).";
+            if (txtPtsGran) txtPtsGran.textContent = "Cuesta " + ptsGranizado + " GraniPoints (Tienes " + puntosDisponiblesExtra + " pts disponibles, te faltan " + (ptsGranizado - puntosDisponiblesExtra) + " pts).";
           }
         } else {
           bloqueGranizado.style.display = "none";

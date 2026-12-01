@@ -309,27 +309,12 @@ public class ClienteService {
             throw new RuntimeException("Puntos insuficientes. Tienes " + cliente.getGranipoints() + " pts y este premio requiere " + puntosRequeridos + " pts.");
         }
 
-        // Descontar puntos de la cuenta del cliente
-        cliente.setGranipoints(cliente.getGranipoints() - puntosRequeridos);
-        Cliente guardado = clienteRepository.save(cliente);
-
-        // Registrar transacción de puntos negativa
-        TransaccionPuntos trans = new TransaccionPuntos(
-                guardado.getId(),
-                guardado.getTelefono(),
-                guardado.getNombre(),
-                "CANJE_PREMIO",
-                -puntosRequeridos,
-                guardado.getGranipoints(),
-                "🎁 Premio canjeado: " + granizado.getNombre(),
-                null
-        );
-        transaccionRepository.save(trans);
-
+        // NO se descuentan puntos todavía: solo se valida elegibilidad para agregar al carrito.
+        // El consumo real de GraniPoints se ejecuta de forma atómica al confirmar el canje final en PedidoService.
         return Map.of(
                 "exito", true,
-                "mensaje", "¡Premio " + granizado.getNombre() + " reclamado con éxito!",
-                "saldoPuntos", guardado.getGranipoints(),
+                "mensaje", "Premio " + granizado.getNombre() + " listo en tu carrito. Los puntos se descontarán al confirmar el canje.",
+                "saldoPuntos", cliente.getGranipoints(),
                 "puntosCanjeados", puntosRequeridos,
                 "granizado", granizado
         );
